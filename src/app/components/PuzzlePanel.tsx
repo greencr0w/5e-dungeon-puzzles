@@ -42,7 +42,7 @@ export function PuzzlePanel({
         {puzzle.mode === 'and' && (puzzle.checkPassed ? ' The mechanism is beaten; now the puzzle.' : '')}
         {puzzle.mode === 'hints' && kind && ` Study with ${kind.hintCheck}.`}
         {puzzle.mode === 'hints' && puzzle.maxHints > 0 && ` Hints: ${puzzle.hints} of ${puzzle.maxHints}.`}
-        {puzzle.tries > 0 && ` ${puzzle.board ? 'Costly mistakes' : 'Wrong answers'}: ${puzzle.tries}.`}
+        {puzzle.tries > 0 && ` ${puzzle.board ? 'Mistakes' : 'Wrong answers'}: ${puzzle.tries}.`}
       </p>
       {puzzle.board && <BoardPanel b={puzzle.board} answer={answer} canAct={canAct} sound={sound} tap={tap} onMove={onMove ?? (() => {})} />}
       {puzzle.kind === 'runes' && <Runes p={puzzle} canAct={canAct} tap={tap} onSolve={onSolve} />}

@@ -388,7 +388,7 @@ export function Console({
                 <summary>GM tools</summary>
                 <div className="btn-row">
                   <button className="btn" onClick={() => act({ type: 'gmSetRoot', root: !view.root })}>
-                    {view.root ? 'Lock it again' : 'Open the whole lock'}
+                    {view.root ? 'Close it again' : 'Open the whole chamber'}
                   </button>
                   {anyErased && (
                     <button className="btn" onClick={() => act({ type: 'gmRestoreData' })}>

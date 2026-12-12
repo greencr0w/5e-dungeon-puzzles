@@ -854,7 +854,7 @@ body:has(.atmo--gust) .vigil__halo { animation: vigil-halo 0.35s ease-in-out 4; 
 .bell:disabled { cursor: default; }
 @keyframes bell-swing { 0%, 100% { transform: rotate(-10deg); } 50% { transform: rotate(10deg); } }
 @media (prefers-reduced-motion: reduce) { .bell.is-ringing .icon { animation: none; } }
-.stage > .chamber { flex: 1; min-height: 0; padding-top: 3.2rem; }
+.stage > .chamber { flex: 1; min-height: 0; margin-top: 2.7rem; padding-top: 0.4rem; }
 .puzzle > svg.board-svg { max-width: 560px; }
 .board-memory { max-width: 400px; }
 .board-plates { width: min(100%, 360px); }

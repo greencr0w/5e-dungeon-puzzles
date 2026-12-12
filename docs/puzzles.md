@@ -1,3 +1,25 @@
+# Puzzles
+
+## Chamber puzzles (shared boards)
+
+Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `bells`) are worked
+piece by piece on a board the whole party shares. They live in `src/engine/boards.ts` (pure, no React):
+
+- `Puzzle.board` is the design (`BoardSpec`, solution included, GM only). `Puzzle.onWrong` is what a
+  wrong move costs: `none`, `failure` (failure count, guarding traps fire; plates and mirrors deal SRD
+  trap damage if nothing guards them) or `clock` (the doom clock loses a round).
+- `NodeState.board` is the board as it stands. Players only ever get `boardView(...)` inside their
+  `PuzzleView.board`.
+- `applyMove(puzzle, state, move, hints)` applies one move: `{flip}`, `{tone}` / `{replay}`, `{slide}`,
+  `{turn}` / `{release}`, `{step}` / `{back}`, `{turn}` (mirror), `{pull}`. The session action is
+  `puzzleMove` (any player, any time); the GM has `gmResetBoard`.
+- Hints (study checks in `hints` mode) are per kind: a memory pair glimpsed, a note carved, a panel
+  marked, a channel stone or mirror set fast, a safe plate shown, a rope to pull marked. Never all.
+- `randomBoard` only deals solvable, unsolved boards; `boardProblems` checks hand-made ones.
+
+UI: `src/app/components/BoardPuzzles.tsx` (one component per kind) and `ChamberStage.tsx`
+(the Chamber tab: features along the top, the chosen puzzle large).
+
 # Lock puzzles
 
 Any lock part (not traps, guardians or the way in) can carry a puzzle as well as its DC.

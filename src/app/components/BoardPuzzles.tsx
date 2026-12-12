@@ -360,9 +360,9 @@ function Channels({ b, answer, canAct, tap, onMove }: BoardProps<ChannelsView>) 
                 .filter((d) => m & (1 << d))
                 .map((d) => {
                   const [ex, ey] = sideXY(x + S / 2, y + S / 2, d, S / 2 - 2);
-                  return <line key={d} x1={x + S / 2} y1={y + S / 2} x2={ex} y2={ey} className="stone__groove" stroke={isWet ? colour : undefined} />;
+                  return <line key={d} x1={x + S / 2} y1={y + S / 2} x2={ex} y2={ey} className="stone__groove" style={isWet ? { stroke: colour } : undefined} />;
                 })}
-              {m !== 0 && <circle cx={x + S / 2} cy={y + S / 2} r="6" className="stone__hub" fill={isWet ? colour : undefined} />}
+              {m !== 0 && <circle cx={x + S / 2} cy={y + S / 2} r="6" className="stone__hub" style={isWet ? { fill: colour } : undefined} />}
             </g>
           );
         })}

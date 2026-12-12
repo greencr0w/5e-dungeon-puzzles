@@ -1,10 +1,10 @@
-<h1 align="center">5e Lockpicking Sim</h1>
+<h1 align="center">5e Dungeon Puzzles</h1>
 
-<p align="center"><em>Pins, wards, traps and a patrol on its way. A lockpicking mini game for D&amp;D 5e (2014 rules).</em></p>
+<p align="center"><em>Memory tiles, echo chimes, sliding murals, channels, pressure plates, mirrors and bell ropes, with the water rising. A GM-run dungeon puzzle tool for D&amp;D 5e (2014 rules).</em></p>
 
 <p align="center">
-  <a href="https://github.com/greencr0w/5e-lockpicking-sim/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/greencr0w/5e-lockpicking-sim/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/greencr0w/5e-lockpicking-sim/pkgs/container/5e-lockpicking-sim"><img alt="Docker image" src="https://github.com/greencr0w/5e-lockpicking-sim/actions/workflows/docker-publish.yml/badge.svg"></a>
+  <a href="https://github.com/greencr0w/5e-dungeon-puzzles/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/greencr0w/5e-dungeon-puzzles/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/greencr0w/5e-dungeon-puzzles/pkgs/container/5e-dungeon-puzzles"><img alt="Docker image" src="https://github.com/greencr0w/5e-dungeon-puzzles/actions/workflows/docker-publish.yml/badge.svg"></a>
   <img alt="Platforms: amd64, arm64" src="https://img.shields.io/badge/docker-amd64%20%7C%20arm64-8a6a3a">
   <img alt="Rules: D&amp;D 5e 2014" src="https://img.shields.io/badge/rules-D%26D%205e%20(2014)-8b2e1f">
   <a href="LICENSE"><img alt="Licence: CC BY-SA 4.0" src="https://img.shields.io/badge/licence-CC%20BY--SA%204.0-b08d57"></a>
@@ -12,42 +12,48 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#features">Features</a> ·
+  <a href="#chamber-puzzles">Puzzles</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#how-5e-rules-are-used">Rules</a> ·
   <a href="deploy/README.md">Self-hosting</a>
 </p>
 
-![The GM's lock face: five pins in a brass lock plate, the warded keyway selected, the patrol counting down above and the chronicle on the right](docs/screenshots/lock-face.jpg)
+![The GM's chamber view of the Drowned Shrine demo: the features along the top, memory tiles with two pairs found, the doom clock at 18 rounds and the chronicle on the right](docs/screenshots/chamber.jpg)
 
-The GM designs a lock as a tree of pins, wards, traps and mechanisms. The players pick their way through it with thieves' tools, at the table or from their own devices, while traps, alarms and a patrol add pressure. When the bolt draws back, they get whatever the GM hid behind it.
+The GM builds a chamber: puzzles, sealed doors, traps, treasure and a doom clock. The party works the puzzles together, at the table on one screen or each from their own device, on a shared board where every move shows up for everyone. Checks earn hints, wrong moves can spring traps or speed the clock, and opening the way on reveals what the GM hid behind it.
 
-> Unofficial fan tool. Not affiliated with or endorsed by Wizards of the Coast. Rules are paraphrased from the 5e SRD 5.1 (CC BY 4.0) plus marked homebrew.
+> Unofficial fan tool. Not affiliated with or endorsed by Wizards of the Coast. Rules are paraphrased from the 5e SRD 5.1 (CC BY 4.0) plus marked homebrew. Every puzzle design here is original.
 
-## Features
+## Chamber puzzles
 
-| | |
-| --- | --- |
-| 🔒 **Lock editor** | Build the lock as a map of pins, wards, bolts, traps, puzzles and loot. Drag to link, snap to grid, versions and export. |
-| 🗝️ **Lock face** | Players see a brass lock plate with every pin, spring and the bolt. Pins sink home as they set. |
-| 🎲 **Real 5e checks** | Dexterity with thieves' tools against DC 5 to 30. Dex, proficiency or expertise fill the bonus; Reliable Talent and passive Perception are built in. |
-| ☠️ **Traps and patrols** | SRD trap damage by character level, poison needles, a noise meter, and a patrol that walks from the moment you arrive and can be distracted. |
-| ✨ **Arcane and mechanical puzzles** | Rune sequences, rotating rings, sigils, combination dials, warded keyways and lever tumblers. Answers never reach the players. |
-| 🏆 **Goals and rewards** | Tick any part as a victory goal and attach loot, lore or intel. Players get a victory card when every goal is done. |
-| 🌐 **Online play** | Rooms with a six-letter code; the server enforces who can do what and only ever sends players what they may see. |
-| 🕯️ **Atmosphere** | Candlelight, draughts, dust and Web Audio sounds made in the browser. All of it can be turned down or off. |
+| Puzzle | What the party does | Hint check | A wrong move (default) |
+| --- | --- | --- | --- |
+| **Memory tiles** | Turn tiles two at a time to find every pair of carved faces. | Wisdom (Perception): one pair is glimpsed | Nothing but time |
+| **Echo chimes** | A statue plays a tune; play it back. It grows a note each round. | Intelligence (History) or an instrument: a note is carved | The doom clock loses a round |
+| **Sliding mural** | Slide 8 or 15 panels back into a picture. | Intelligence (Investigation): a panel's place is marked | Nothing (optional move limit) |
+| **Channels** | Turn carved stones so water, lava or light runs to the basin, then open the sluice. | Wisdom (Survival) or Investigation: a stone is set fast | A failed attempt: traps guarding it fire |
+| **Pressure plates** | Cross a floor of glyphs; only the ones the verse names are safe. | Perception or Investigation: a safe plate shows | A trap (SRD damage by tier and level) |
+| **Mirrors and beams** | Turn mirrors so the sunbeam lights every gem and misses the oil jars. | Intelligence (Arcana): a mirror is set fast | Burning oil |
+| **Bell pulls** | Each rope swings its bell and both neighbours. Ring them all. | Investigation: a rope to pull is marked | Nothing (optional move limit) |
+| **Riddles** | Speak the answer. Several answers can be accepted. | Letters are revealed | A failed attempt |
+
+Every layout the editor deals is checked to be solvable, and the GM can resize it, re-deal it, change what a wrong move costs, and reset a board mid-game. Players never receive face-down tiles, safe plates or answers; the GM sees the solution drawn faintly on the board. The lockpicking sim's lock puzzles (runes, rings, sigils, elemental keys, dials, warded keyways, lever tumblers) are all here too, for doors and chests in the same chamber. See [docs/puzzles.md](docs/puzzles.md).
+
+The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceiling, pouring sand or a waking guardian, counting down from the moment the party enters. Anyone can try to hold it back (+2 rounds, DC +1 each time).
 
 ## Screenshots
 
-**The map (GM).** The whole lock at a glance: parts the players have felt glow, dim ones are still hidden. The chronicle on the right records every click, slip and footstep.
+| Channels | Pressure plates | Mirrors |
+| --- | --- | --- |
+| ![Channel stones with water running through the first stones from the source](docs/screenshots/board-channels.jpg) | ![A floor of glyph plates with the party two plates in](docs/screenshots/board-plates.jpg) | ![A sunbeam reflecting off mirrors and lighting one gem](docs/screenshots/board-mirrors.jpg) |
+| **Echo chimes** | **Sliding mural** | **Bell pulls** |
+| ![Four chimes with the round counter](docs/screenshots/board-chimes.jpg) | ![A shuffled mural of a drowned moon](docs/screenshots/board-mural.jpg) | ![Seven bells in a ring, some ringing](docs/screenshots/board-bells.jpg) |
 
-![The GM's map of the Moneylender's Strongroom demo lock, part-way through, with the warded keyway selected](docs/screenshots/map.jpg)
-
-| Player window | Arcane puzzle |
+| Player window | Chamber editor |
 | --- | --- |
-| ![The player window: the lock face with the tension wrench and pick in the keyhole and only the parts the players have found](docs/screenshots/player.jpg) | ![An Arcane Lock with a rune-sequence puzzle: the clue and a ring of runes around the keyhole](docs/screenshots/arcane-puzzle.jpg) |
-| **Victory** | **Lock editor** |
-| ![The victory card: every goal done, with the lore, the loot and what was behind the lock](docs/screenshots/victory.jpg) | ![The lock editor with the demo lock and the lock settings panel](docs/screenshots/editor.jpg) |
+| ![The player window: memory tiles face down except those turned, with no answers](docs/screenshots/player.jpg) | ![The chamber editor with the Glyph Floor selected and its puzzle options](docs/screenshots/editor.jpg) |
+| **Victory** | |
+| ![The victory card with the lore and loot revealed](docs/screenshots/victory.jpg) | |
 
 ## Quick start
 
@@ -56,11 +62,11 @@ The GM designs a lock as a tree of pins, wards, traps and mechanisms. The player
 A ready-built image is published to the GitHub Container Registry for `amd64` and `arm64` on every change to `main`:
 
 ```sh
-docker run -d --name lockpick -p 8081:8080 -v lockpick-data:/data \
-  -e COOKIE_SECURE=false ghcr.io/greencr0w/5e-lockpicking-sim
+docker run -d --name dungeon -p 8082:8080 -v dungeon-data:/data \
+  -e COOKIE_SECURE=false ghcr.io/greencr0w/5e-dungeoning-sim
 ```
 
-Open http://localhost:8081 and press **Demo lock** for a ready-made strongroom to try. Choose **Sign in** to set up online play: the first account becomes the admin, unless you preset the GM account with `GM_USERNAME` and `GM_PASSWORD` (see [deploy/README.md](deploy/README.md#gm-account-and-player-accounts)). (`COOKIE_SECURE=false` is only for plain http; leave it out behind an https proxy.)
+Open http://localhost:8082 and press **Demo chamber** for a ready-made flooded shrine to try. Choose **Sign in** to set up online play: the first account becomes the admin, unless you preset the GM account with `GM_USERNAME` and `GM_PASSWORD` (see [deploy/README.md](deploy/README.md#gm-account-and-player-accounts)). (`COOKIE_SECURE=false` is only for plain http; leave it out behind an https proxy.)
 
 ### Komodo or docker compose
 
@@ -68,22 +74,22 @@ Paste [`deploy/komodo-stack.yml`](deploy/komodo-stack.yml) into a Komodo Stack (
 
 ```yaml
 services:
-  lockpick:
-    image: ghcr.io/greencr0w/5e-lockpicking-sim:latest
-    container_name: lockpick
+  dungeon:
+    image: ghcr.io/greencr0w/5e-dungeoning-sim:latest
+    container_name: dungeon
     restart: unless-stopped
     ports:
-      - "8081:8080"
+      - "8082:8080"
     environment:
       COOKIE_SECURE: "false"   # plain http only; remove behind https
     volumes:
-      - lockpick-data:/data
+      - dungeon-data:/data
 
 volumes:
-  lockpick-data:
+  dungeon-data:
 ```
 
-It runs happily beside [Genesis Terminal](https://github.com/greencr0w/sfhs-public) on the same server. [deploy/README.md](deploy/README.md) covers SWAG on a subdomain, image tags, backups and building from source.
+It runs happily beside [Genesis Terminal](https://github.com/greencr0w/sfhs-public) (8080) and the [5e Lockpicking Sim](https://github.com/greencr0w/5e-lockpicking-sim) (8081) on the same server. [deploy/README.md](deploy/README.md) covers SWAG on a subdomain, image tags, backups and building from source.
 
 ### From source
 
@@ -96,44 +102,29 @@ npm test                                     # rules, server and cheat tests
 
 ## How 5e rules are used
 
-| Lock | DC | Example |
+| Puzzle tier | DC | Example |
 | --- | --- | --- |
-| Crude | 5 | Latch, rope tie |
-| Simple | 10 | Cheap padlock |
-| Average | 15 | Merchant strongbox |
-| Good | 20 | Noble manor |
-| Masterwork | 25 | Dwarven vault |
-| Legendary | 30 | Artefact reliquary |
+| Trivial | 5 | A child could see it |
+| Easy | 10 | A worn clue, an obvious pattern |
+| Medium | 15 | Needs a careful look |
+| Hard | 20 | Lost lore, faded carvings |
+| Very hard | 25 | A tomb meant never to be opened |
+| Nearly impossible | 30 | The work of a god |
 
-- Picking a pin: Dexterity check with thieves' tools. Wards and spool pins add +2. An active Arcane Lock adds +10 to picking and forcing the rest of the lock until it is suppressed.
-- Raking (homebrew, can be turned off): beat any pin by 10 and the whole lock opens.
-- Damage traps: Crude and Simple locks get Setback traps (save DC 11), Average and Good get Dangerous (DC 13), Masterwork and Legendary get Deadly (DC 17). Damage in d10 follows the SRD table for the character level set in the lock's settings.
-- Poison needle: 1 piercing + 2d10 poison, DC 15 Constitution save or poisoned for 1 hour.
-- Modifiers: Help, Xanathar's Sleight of Hand + tools option (advantage); improvised tools, darkness, Mage Hand at range, poisoned (disadvantage); rushing in combat (DC +5 or disadvantage).
-
-## Lock character
-
-- **Arcane Lock puzzles:** rune sequence, rotating rings, a command-word riddle, sigil tracing (a wrong trace lashes back) and elemental keys. Each is set to need the check and the puzzle, either one, or the puzzle only with Arcana checks earning hints. Players never receive the answer, only what their hints reveal. Knock and Dispel Magic still work.
-- **Mechanical puzzles** on any lock part: a combination dial (listen for the wheels with Perception), a warded keyway (cut a key blank to slip past the wards; Investigation reveals them) and lever tumblers (lift each to its gate; thieves' tools find them). Unlike arcane puzzles they can be forced. See [docs/puzzles.md](docs/puzzles.md), which also maps each puzzle to a hacking-tool equivalent.
-- **Feeling the pins:** missing by 1 or 2 tells you it gave a little; missing by 10 feels like stone.
-- **Maker's marks:** dwarven (hard to force), elven (quiet, felt from further off), gnomish (a hidden spring), guild (a thieves' cant hint about the traps).
-- **Condition:** rusted, oiled, frozen or flooded (thaw or drain it first, 3 rounds).
-- **Noise meter:** failures, snapped picks, forcing and Knock fill it; when full, every alarm rings, patrols set out and a patrol already on its way hurries 2 rounds.
-- **Patrols** are separate from the lock: they walk their rounds from the moment the party arrives and can't be picked. Before anyone starts on the lock, the lockpicker can distract them. Once picking starts the lockpicker is busy, and the other characters or watchers (spectators) can slip away to distract them once more than 2 parts are open. Each distraction buys 2 rounds and makes them more suspicious (DC +1 next time); failing by 5 or more hurries them on a round. Both numbers are lock settings.
-- **Arcane Lock** adds +10 to picking and forcing the lock only, not to traps, patrols or guardians.
-- **Tools:** masterwork, dwarven, bent wire or a hairpin per lockpicker.
-- **Curses:** a mimic lock that bites, or a soulbound one that whispers.
-- **Behind the lock:** loot or a scene the players see once the bolt is drawn.
+- Each puzzle is set to open by itself with checks earning hints (the default), or to need both a check and the solution, or either one.
+- Traps use the SRD trap tables: Setback (save DC 11), Dangerous (13) or Deadly (17) by tier, with damage dice by the character level in the chamber's settings.
+- Locked doors and chests use the full lockpicking rules: thieves' tools, wards, Arcane Lock (+10), forcing, Knock, poison needles, Reliable Talent and passive Perception.
+- Homebrew is marked in the settings: the doom clock, holding it back, and what a wrong move costs.
 
 ## Sound and atmosphere
 
-Every sound is made in the browser with Web Audio, so there are no sound files to license: pins clicking home, the pick slipping, the bolt drawing back, a pick snapping, blades and needles, the alarm bell, the patrol's footsteps, acid hissing, Knock's shimmer and a quill scratching each line into the chronicle. Between actions the room breathes: draughts make the candle gutter, dust sifts from the beams, water drips and a bell tolls far off. **Effects** in the top bar holds Candlelight, the atmosphere level (off, subtle, intense), Reduce motion, volume and buttons to try each effect. Effects are short and dim, with no bright flashes; Reduce motion turns them all off, and the player window never plays ambient sounds so a second screen doesn't double them.
+Every sound is made in the browser with Web Audio, so there are no sound files to license: chimes struck in tune, stones grinding, pins clicking home, the pick slipping, the bolt drawing back, a pick snapping, blades and needles, the alarm bell, the patrol's footsteps, acid hissing, Knock's shimmer and a quill scratching each line into the chronicle. Between actions the room breathes: draughts make the candle gutter, dust sifts from the beams, water drips and a bell tolls far off. **Effects** in the top bar holds Candlelight, the atmosphere level (off, subtle, intense), Reduce motion, volume and buttons to try each effect. Effects are short and dim, with no bright flashes; Reduce motion turns them all off, and the player window never plays ambient sounds so a second screen doesn't double them.
 
 ## Status
 
-Beta. All four phases of the [lockpicking plan](docs/lockpicking-plan.md) are built: the `dnd5e-locks` ruleset, lock parts and icons, the lock face view, and pick breakage (a GM setting, off by default).
+Alpha. The first seven chamber puzzles, the doom clock and the demo chamber are built; scales, statues, shape inlay and pour-and-fill come next.
 
-This repository started as a copy of [greencr0w/sfhs-public](https://github.com/greencr0w/sfhs-public) (Genesis Terminal), which is itself based on Liam Harland's Starfinder Hacking Simulator. The engine in `src/engine` is kept close to that repo so fixes can be ported; its tests still run against the Esper Genesis ruleset, kept as a test fixture in `test/fixtures/`. More build notes are in [docs/HACKING-SIM-README.md](docs/HACKING-SIM-README.md).
+This repository started as a copy of [greencr0w/5e-lockpicking-sim](https://github.com/greencr0w/5e-lockpicking-sim), itself a copy of [greencr0w/sfhs-public](https://github.com/greencr0w/sfhs-public) (Genesis Terminal), which is based on Liam Harland's Starfinder Hacking Simulator. The `dnd5e-dungeon` ruleset builds on the lock sim's `dnd5e-locks`, which still ships for pure lock challenges. The engine in `src/engine` is kept close to that repo so fixes can be ported; its tests still run against the Esper Genesis ruleset, kept as a test fixture in `test/fixtures/`. More build notes are in [docs/HACKING-SIM-README.md](docs/HACKING-SIM-README.md).
 
 ## Licence
 
