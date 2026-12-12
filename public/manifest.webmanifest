@@ -1,0 +1,16 @@
+{
+  "name": "5e Dungeon Puzzles",
+  "short_name": "Dungeon Puzzles",
+  "description": "Unofficial dungeon puzzle tool for D&D 5e. Build puzzle chambers, solve them at the table or online.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#070b08",
+  "theme_color": "#070b08",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

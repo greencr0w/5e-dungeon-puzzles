@@ -4,6 +4,7 @@ import type { Encounter } from '../../engine';
 import { RULESETS, findRuleset } from '../../rulesets';
 import { go } from '../hooks';
 import { Samples } from '../components/Samples';
+import { SharedTemplates } from '../components/SharedTemplates';
 import { deleteRemote } from '../session-store';
 import { deleteEncounter, download, importEncounters, lastExport, markExported, saveEncounter } from '../storage';
 
@@ -121,6 +122,7 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
           </ul>
         )}
         <Samples rulesetId={rulesetId} encounters={encounters} />
+        <SharedTemplates rulesetId={rulesetId} noun="chamber" />
       </div>
     </div>
   );

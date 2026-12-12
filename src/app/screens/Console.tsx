@@ -10,6 +10,7 @@ import { NetworkMap } from '../components/NetworkMap';
 import type { MapItem } from '../components/NetworkMap';
 import { LockFace } from '../components/LockFace';
 import { FenFlood } from '../components/FenFlood';
+import { PatrolLantern } from '../components/PatrolLantern';
 import { ChamberStage } from '../components/ChamberStage';
 import { PuzzlePanel } from '../components/PuzzlePanel';
 import { ClickRhythm, DeckPanel, PlanningPanel } from '../components/Extras';
@@ -203,6 +204,7 @@ export function Console({
     <SecretRolls.Provider value={view.secretRolls && !gm}>
     <div className={`screen ${gm ? 'screen--run' : 'screen--play'}`}>
       {view.patrol?.doom && view.trace && !view.complete && <FenFlood clock={view.trace} now={now} />}
+      {view.patrol && !view.patrol.doom && view.trace && !view.complete && <PatrolLantern clock={view.trace} now={now} />}
       <div className="toolbar">
         {!gm && <strong>{view.encounterName}</strong>}
         <span className="chip">Round {view.round}</span>
@@ -270,7 +272,7 @@ export function Console({
         {toolbarExtra}
       </div>
 
-      <Victory view={view} />
+      <Victory view={view} chamber={ruleset.terminology.network === 'chamber'} />
       <Alerts
         view={view}
         gm={gm}
@@ -485,7 +487,7 @@ function Rewards({ rewards }: { rewards: NonNullable<ViewObjective['rewards']> }
  * is drawn when the lock has no goals), with the goals' reveals and what lies
  * behind the lock. Dismissed per win.
  */
-function Victory({ view }: { view: View }) {
+function Victory({ view, chamber }: { view: View; chamber: boolean }) {
   const win = [...view.log].reverse().find((l) => l.event === 'victory');
   const key = `lps.victory.${view.encounterName}`;
   const [seen, setSeen] = useState<string>(() => sessionStorage.getItem(key) ?? '');
@@ -502,7 +504,7 @@ function Victory({ view }: { view: View }) {
   if (seen === stamp) {
     return (
       <div className="victory-strip" role="status">
-        <strong>CHALLENGE COMPLETE</strong> {view.objectives?.length ? 'Every goal is done.' : 'The lock is open.'}
+        <strong>CHALLENGE COMPLETE</strong> {view.objectives?.length ? 'Every goal is done.' : chamber ? 'The way is open.' : 'The lock is open.'}
       </div>
     );
   }
@@ -512,7 +514,7 @@ function Victory({ view }: { view: View }) {
     <div className="victory" role="dialog" aria-modal="true" aria-label="Challenge complete" onClick={dismiss}>
       <div className="victory__card" onClick={(e) => e.stopPropagation()}>
         <p className="victory__eyebrow">Challenge complete</p>
-        <h2 className="victory__title">{view.objectives?.length ? 'Victory' : 'The lock is open'}</h2>
+        <h2 className="victory__title">{view.objectives?.length ? 'Victory' : chamber ? 'The way is open' : 'The lock is open'}</h2>
         {summary && <p className="victory__summary">{summary.charAt(0).toUpperCase() + summary.slice(1)}</p>}
         {rewards.length > 0 && (
           <div className="victory__rewards">
@@ -521,7 +523,7 @@ function Victory({ view }: { view: View }) {
         )}
         {view.loot && (
           <div className="victory__loot">
-            <p className="victory__loot-title">Behind the lock</p>
+            <p className="victory__loot-title">{chamber ? 'What waits beyond' : 'Behind the lock'}</p>
             <p>{view.loot}</p>
           </div>
         )}
