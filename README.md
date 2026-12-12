@@ -29,7 +29,8 @@ The GM builds a chamber: puzzles, sealed doors, traps, treasure and a doom clock
 The whole tool is dressed as a misty marsh at night: black water and drifting fog banks, reeds against the ground mist, bog-wood bars, carved stone buttons and lantern light, with will-o'-wisps drifting past and frogs, bubbling mud and far-off birds now and then (Effects menu; all made in the browser, no image or sound files). The look is original.
 
 - **Start here:** *Tutorial: The Sunken Steps*, a small chamber with a step-by-step coach: memory masks, a hint from a study check, stepping stones, holding back the tide and a riddle door.
-- **Fen chambers:** *The Barrow of the Heron King* (statues, memory tiles, bell pulls, a riddle and a Glyph of Warding on the coffin), *The Lantern Causeway* (mirrors, channels and plates, with the complications deck) and *The Bog Witch's Stilt-House* (scales, pour and fill, shape inlay and a sliding seal, with heist planning).
+- **Fen chambers:** *The Barrow of the Heron King* (statues, memory tiles, bell pulls, a riddle and a Glyph of Warding on the coffin), *The Lantern Causeway* (mirrors, channels and plates, with the complications deck) and *The Bog Witch's Stilt-House* (scales, pour and fill, shape inlay and a sliding seal, with heist planning) and *The Ferryman's Rest* (the ferry crossing, the reed lattice and the hag's stones).
+- **Fen flourishes:** black water creeps up the foot of the screen as the doom clock runs down, a pool of lantern light follows your pointer over the chamber, solving a puzzle sends ripples across still water, and wisps rise around the victory card.
 - **Fen complications deck:** chambers draw their own cards: the water rises, the mud holds, fog rolls in, the lantern flares, still water, the stone settles, moss falls away, the mechanism resets, damp chalk. Lock cards can be mixed in.
 - **From the lockpicking sim:** wards and arcane checks, sample locks and its tutorial, the How to play page, and the table extras (planning, complications, timing bar, tells, edge puzzles) all work here too.
 
@@ -52,6 +53,9 @@ The whole tool is dressed as a misty marsh at night: black water and drifting fo
 | **Statues** | Turn each statue to face where the verse says. | Religion, History or Insight: a statue's facing shows | Nothing but time |
 | **Shape inlay** | Turn and fit carved pieces into a recess with no gap and nothing left over. | Investigation: a piece's place is marked | Nothing but time |
 | **Pour and fill** | Pour between urns of fixed sizes to offer an exact measure on the altar. | Investigation or Medicine: the next pours are worked out | A failed attempt and a trap |
+| **Ferry crossing** | Get everything over the water in a small punt, never leaving the wrong two alone together. | Investigation or Survival: the next crossing is worked out | Everything is fished back to the start |
+| **Reed lattice** | Push reeds through a woven screen so each row and column matches its knots; a picture appears. | Investigation or Perception: a reed is shown | Nothing but time |
+| **Hag's stones** | Beat a guardian who never errs at a take-away game of stones. | Investigation or Insight: the winning take is seen | The doom clock loses a round |
 | **Riddles** | Speak the answer. Several answers can be accepted. | Letters are revealed | A failed attempt |
 
 Every layout the editor deals is checked to be solvable, and the GM can resize it, re-deal it, change what a wrong move costs, and reset a board mid-game. Players never receive face-down tiles, safe plates or answers; the GM sees the solution drawn faintly on the board. The lockpicking sim's lock puzzles (runes, rings, sigils, elemental keys, dials, warded keyways, lever tumblers) are all here too, for doors and chests in the same chamber. See [docs/puzzles.md](docs/puzzles.md).
@@ -67,6 +71,8 @@ The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceil
 | ![Four chimes with the round counter](docs/screenshots/board-chimes.jpg) | ![A shuffled mural of a drowned moon](docs/screenshots/board-mural.jpg) | ![Seven bells in a ring, some ringing](docs/screenshots/board-bells.jpg) |
 | **Scales** | **Shape inlay** | **Pour and fill** |
 | ![A balance scale with relics on the shelf](docs/screenshots/board-scales.jpg) | ![A stone recess with carved pieces beside it](docs/screenshots/board-inlay.jpg) | ![Urns of different sizes and the altar](docs/screenshots/board-pour.jpg) |
+| **Ferry crossing** | **Reed lattice** | **Hag's stones** |
+| ![A punt between two banks with one passenger aboard, and the pairs that must not be left together](docs/screenshots/board-ferry.jpg) | ![A woven reed grid with number knots along the top and side and a few reeds pushed through](docs/screenshots/board-weave.jpg) | ![Three piles of stones on a table](docs/screenshots/board-stones.jpg) |
 | **Memory tiles** | **Statues** | **Victory** |
 | ![Memory tiles face down](docs/screenshots/board-memory.jpg) | ![Four statues on turning plinths](docs/screenshots/board-statues.jpg) | ![The victory card with the tutorial's rewards](docs/screenshots/victory.jpg) |
 

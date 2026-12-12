@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ELEMENTS, MURAL_PICTURES, PLATE_GLYPHS, PUZZLE_KINDS, PUZZLE_MODES, RIDDLES, WRONG_COSTS, isBoardKind, puzzleProblems, randomBoard, randomPuzzle, scrambleTiles, wrongCost } from '../../engine';
+import { ELEMENTS, MURAL_PICTURES, PLATE_GLYPHS, WEAVE_PICTURES, PUZZLE_KINDS, PUZZLE_MODES, RIDDLES, WRONG_COSTS, isBoardKind, puzzleProblems, randomBoard, randomPuzzle, scrambleTiles, wrongCost } from '../../engine';
 import type { BoardKind, BoardOptions, Puzzle, PuzzleKind } from '../../engine';
 import { RuneGlyph, answerText } from './PuzzlePanel';
 
@@ -157,7 +157,7 @@ function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: 
   const b = (puzzle.board ?? {}) as unknown as Record<string, unknown>;
   const deal = (o: BoardOptions, keep: Record<string, unknown> = {}) => {
     const fresh = randomBoard(kind, Math.random, o);
-    onChange({ ...puzzle, ...(['plates', 'scales', 'statues', 'pour'].includes(kind) ? { clue: fresh.clue } : {}), board: { ...fresh.board, ...keep } as Puzzle['board'] });
+    onChange({ ...puzzle, ...(['plates', 'scales', 'statues', 'pour', 'ferry', 'stones'].includes(kind) ? { clue: fresh.clue } : {}), board: { ...fresh.board, ...keep } as Puzzle['board'] });
   };
   const current: BoardOptions = {
     cols: b.cols as number | undefined,
@@ -169,7 +169,10 @@ function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: 
     count: Array.isArray(b.weights) ? b.weights.length : Array.isArray(b.solution) && kind === 'statues' ? b.solution.length : undefined,
     liquid: b.liquid as BoardOptions['liquid'],
     spring: b.spring as boolean | undefined,
+    ...(kind === 'ferry' ? { count: Array.isArray(b.items) ? b.items.length : 3, seats: b.seats as number } : {}),
+    ...(kind === 'stones' ? { piles: Array.isArray(b.piles) ? b.piles.length : 2, maxTake: b.maxTake as number, lastWins: b.lastWins as boolean } : {}),
   };
+  const weavePic = WEAVE_PICTURES.findIndex((w) => w.name === b.picture);
   const num = (label: string, key: keyof BoardOptions, min: number, max: number) => (
     <label className="field field--inline">
       {label}
@@ -192,6 +195,48 @@ function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: 
           <>
             {num('Columns', 'cols', 4, 7)}
             {num('Rows', 'rows', 4, 7)}
+          </>
+        )}
+        {kind === 'ferry' && (
+          <>
+            {num('Passengers', 'count', 3, 6)}
+            {num('Seats in the punt', 'seats', 1, 3)}
+          </>
+        )}
+        {kind === 'weave' && (
+          <>
+            <label className="field field--inline">
+              Picture
+              <select
+                value={weavePic}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  deal(v >= 0 ? { picture: v } : { cols: 6, rows: 6 });
+                }}
+              >
+                {WEAVE_PICTURES.map((w, i) => (
+                  <option key={w.name} value={i}>
+                    {w.name}
+                  </option>
+                ))}
+                <option value={-1}>Random knots</option>
+              </select>
+            </label>
+            {weavePic < 0 && (
+              <>
+                {num('Columns', 'cols', 3, 10)}
+                {num('Rows', 'rows', 3, 10)}
+              </>
+            )}
+          </>
+        )}
+        {kind === 'stones' && (
+          <>
+            {num('Piles', 'piles', 1, 3)}
+            {num('Most per turn (0 = any)', 'maxTake', 0, 9)}
+            <label className="check">
+              <input type="checkbox" checked={b.lastWins !== false} onChange={(e) => deal({ ...current, lastWins: e.target.checked })} /> Whoever takes the last stone wins
+            </label>
           </>
         )}
         {kind === 'pour' && (

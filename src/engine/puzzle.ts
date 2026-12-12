@@ -26,6 +26,9 @@ export const PUZZLE_KINDS: { id: PuzzleKind; label: string; help: string; arcane
   { id: 'statues', group: 'chamber', label: 'Statues', help: 'Turn each statue to face where the clue says.', arcane: true, hintCheck: 'Intelligence (Religion or History) or Wisdom (Insight)', hintText: 'Wear on the plinth shows where another statue once faced' },
   { id: 'inlay', group: 'chamber', label: 'Shape inlay', help: 'Fit carved pieces into a recess, turning them, with no gap and nothing left over.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'Matching tool marks show where another piece belongs' },
   { id: 'pour', group: 'chamber', label: 'Pour and fill', help: 'Pour between urns of fixed sizes to set an exact measure on the altar.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Medicine)', hintText: 'You work out the next pours' },
+  { id: 'ferry', group: 'chamber', label: 'Ferry crossing', help: 'Get everything across the water in a small punt, never leaving the wrong two alone together.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Survival)', hintText: 'You work out the next crossing' },
+  { id: 'weave', group: 'chamber', label: 'Reed lattice', help: 'Push reeds through a woven screen so every row and column matches the knots cut beside it. The picture opens the way.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Perception)', hintText: 'A worn reed shows where another goes' },
+  { id: 'stones', group: 'chamber', label: "Hag's stones", help: 'Play a take-away game of stones against the guardian, who never makes a mistake. Win it.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Insight)', hintText: 'You see the winning take' },
   { id: 'runes', group: 'arcane', label: 'Rune sequence', help: 'Touch the glowing runes in the right order.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
   { id: 'rings', group: 'arcane', label: 'Rotating rings', help: 'Turn the rings until their symbols line up.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
   { id: 'riddle', group: 'arcane', label: 'Command word', help: 'Speak the answer to a riddle.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
@@ -52,6 +55,9 @@ const DEFAULT_WRONG: Partial<Record<PuzzleKind, WrongCost>> = {
   statues: 'none',
   inlay: 'none',
   pour: 'failure',
+  ferry: 'none',
+  weave: 'none',
+  stones: 'clock',
 };
 export const WRONG_COSTS: { id: WrongCost; label: string; help: string }[] = [
   { id: 'none', label: 'Nothing but time', help: 'Wrong moves cost nothing.' },

@@ -1634,6 +1634,9 @@ const PUZZLE_NAMES: Record<string, string> = {
   statues: 'statues',
   inlay: 'inlay',
   pour: 'urns',
+  ferry: 'ferry',
+  weave: 'lattice',
+  stones: 'stones',
   tiles: 'seal',
 };
 

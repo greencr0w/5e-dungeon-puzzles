@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { CELL, CHIME_NAMES, FACING, MEMORY_FACES, MURAL_PICTURES, PLATE_GLYPHS, bellSolution, channelPath, neighbour, pieceCells, plateRoute, pourSolution, rotateShape } from '../../engine';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { CELL, CHIME_NAMES, FACING, MEMORY_FACES, MURAL_PICTURES, PLATE_GLYPHS, bellSolution, channelPath, neighbour, pieceCells, plateRoute, pourSolution, rotateShape, ferrySolution, stonesBestTake } from '../../engine';
 import type {
   BellsSpec,
   BellsView,
@@ -8,6 +8,13 @@ import type {
   ChannelsView,
   ChimesSpec,
   ChimesView,
+  FerrySpec,
+  FerryStep,
+  FerryView,
+  StonesSpec,
+  StonesView,
+  WeaveSpec,
+  WeaveView,
   MemorySpec,
   MemoryView,
   MirrorsSpec,
@@ -72,6 +79,12 @@ export function BoardPanel(props: BoardProps<BoardView>) {
       return <Inlay {...props} b={b} />;
     case 'pour':
       return <Pour {...props} b={b} />;
+    case 'ferry':
+      return <Ferry {...props} b={b} />;
+    case 'weave':
+      return <Weave {...props} b={b} />;
+    case 'stones':
+      return <Stones {...props} b={b} />;
   }
 }
 
@@ -104,6 +117,17 @@ export function boardAnswerText(p: Puzzle): string {
     }
     case 'inlay':
       return 'where each piece goes is outlined on the board.';
+    case 'ferry': {
+      const fs = s as unknown as FerrySpec;
+      return `${(ferrySolution(fs, fs.items.map(() => false), false) ?? []).length} crossings at best; the ones that solve it from here are listed under the board.`;
+    }
+    case 'weave':
+      return `${(s as unknown as WeaveSpec).picture}; the reeds are drawn faintly on the lattice.`;
+    case 'stones': {
+      const ss = s as unknown as StonesSpec;
+      const t = stonesBestTake(ss, ss.piles);
+      return t ? `open with ${t.take} from pile ${t.pile + 1}, then keep the position losing for ${ss.opponent}${ss.piles.length > 1 && ss.maxTake === 0 && ss.lastWins ? ' (make the piles XOR to zero)' : ''}.` : 'no winning start.';
+    }
     case 'pour': {
       const ps = s as unknown as PourSpec;
       return `${(pourSolution(ps, ps.start) ?? []).map(pourText).join(', ')}, then offer the urn holding ${ps.target}.`;
@@ -851,6 +875,191 @@ function Pour({ b, canAct, tap, onMove }: BoardProps<PourView>) {
         {from === null ? 'Click an urn to pick it up, then the urn to pour into.' : `Pouring from urn ${from + 1}: click another urn.`} The altar wants {b.target}. Moves: {b.moves}.
       </p>
       {b.suggest.length > 0 && <p className="puzzle__known-row">Worked out: {b.suggest.map(pourText).join(', ')}.</p>}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- ferry crossing
+
+function ferryText(items: string[], step: FerryStep): string {
+  return step.length ? `take ${step.map((i) => items[i]).join(' and ')}` : 'cross alone';
+}
+
+function Ferry({ b, answer, canAct, tap, onMove }: BoardProps<FerryView>) {
+  const [load, setLoad] = useState<number[]>([]);
+  const spec = answer?.board as FerrySpec | undefined;
+  const plan = spec ? ferrySolution(spec, b.far, b.boatFar) : null;
+  const toggle = (i: number) => {
+    if (!canAct || b.far[i] !== b.boatFar) return;
+    setLoad((l) => (l.includes(i) ? l.filter((x) => x !== i) : l.length < b.seats ? [...l, i] : l));
+  };
+  const bank = (far: boolean) => (
+    <div className={`ferry__bank ${far ? 'ferry__bank--far' : 'ferry__bank--near'}`} aria-label={far ? 'The far bank' : 'The near bank'}>
+      <span className="ferry__label">{far ? 'Far bank' : 'Near bank'}</span>
+      {b.items.map((it, i) =>
+        b.far[i] === far && !load.includes(i) ? (
+          <button key={i} type="button" className="ferry__item" disabled={!canAct || far !== b.boatFar} onClick={() => toggle(i)} title={far === b.boatFar ? 'Put it in the punt' : 'The punt is on the other bank'}>
+            {it}
+          </button>
+        ) : null,
+      )}
+    </div>
+  );
+  return (
+    <>
+      <div className="board-ferry" role="group" aria-label="Ferry crossing">
+        {bank(false)}
+        <div className="ferry__water">
+          <div className={`ferry__punt ${b.boatFar ? 'is-far' : ''}`}>
+            <span className="ferry__man" aria-hidden="true">⚲</span>
+            {load.map((i) => (
+              <button key={i} type="button" className="ferry__item ferry__item--aboard" onClick={() => toggle(i)} title="Put it back on the bank">
+                {b.items[i]}
+              </button>
+            ))}
+            {!load.length && <span className="hint">empty</span>}
+          </div>
+        </div>
+        {bank(true)}
+      </div>
+      <ul className="ferry__rules">
+        {b.enemies.map(([x, y], k) => (
+          <li key={k}>
+            {b.items[x]} ✕ {b.items[y]}
+          </li>
+        ))}
+      </ul>
+      <p className="board__status">
+        Click what goes in the punt (up to {b.seats}), then cross.
+        <button
+          type="button"
+          className="btn btn--small btn--primary"
+          disabled={!canAct}
+          onClick={() => {
+            tap('bubble');
+            onMove({ carry: load });
+            setLoad([]);
+          }}
+        >
+          Pole across
+        </button>
+        Crossings: {b.moves}.
+      </p>
+      {b.suggest.length > 0 && <p className="puzzle__known-row">Worked out: {b.suggest.map((s) => ferryText(b.items, s)).join(', then ')}.</p>}
+      {plan && plan.length > 0 && <p className="hint">GM: from here, {plan.map((s) => ferryText(b.items, s)).join('; ')}.</p>}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- reed lattice
+
+function Weave({ b, answer, canAct, tap, onMove }: BoardProps<WeaveView>) {
+  const spec = answer?.board as WeaveSpec | undefined;
+  const [mode, setMode] = useState<1 | 2>(1);
+  const maxRow = Math.max(1, ...b.rowClues.map((r) => r.length));
+  const maxCol = Math.max(1, ...b.colClues.map((c) => c.length));
+  return (
+    <>
+      <div className="board-weave" style={{ gridTemplateColumns: `auto repeat(${b.cols}, 2.4rem)` }} role="group" aria-label="Reed lattice">
+        <span className="weave__corner" />
+        {b.colClues.map((c, x) => (
+          <span key={`c${x}`} className="weave__clue weave__clue--col" style={{ minHeight: `${maxCol * 1.1}rem` }}>
+            {(c.length ? c : [0]).map((n, k) => (
+              <span key={k}>{n}</span>
+            ))}
+          </span>
+        ))}
+        {[...Array(b.rows).keys()].map((y) => (
+          <Fragment key={y}>
+            <span className="weave__clue weave__clue--row" style={{ minWidth: `${maxRow * 1.1}rem` }}>
+              {(b.rowClues[y]!.length ? b.rowClues[y]! : [0]).join(' ')}
+            </span>
+            {[...Array(b.cols).keys()].map((x) => {
+              const i = y * b.cols + x;
+              const k = b.known[i];
+              const mark = k === true ? 1 : k === false ? 2 : b.marks[i]!;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={`reed reed--${mark} ${k !== null ? 'is-known' : ''} ${spec?.cells[i] ? 'is-ghost' : ''}`}
+                  disabled={!canAct || k !== null}
+                  aria-label={`Row ${y + 1}, column ${x + 1}: ${mark === 1 ? 'reed' : mark === 2 ? 'marked empty' : 'open'}`}
+                  onClick={() => {
+                    tap(mark === mode ? 'click' : 'leverLift');
+                    onMove({ cell: i, mark: mark === mode ? 0 : mode });
+                  }}
+                />
+              );
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <p className="board__status">
+        Clicks
+        <span className="seg seg--small">
+          <label>
+            <input type="radio" checked={mode === 1} onChange={() => setMode(1)} /> push a reed
+          </label>
+          <label>
+            <input type="radio" checked={mode === 2} onChange={() => setMode(2)} /> mark empty
+          </label>
+        </span>
+        The numbers are the runs of reeds in that row or column, in order. Moves: {b.moves}.
+      </p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- hag's stones
+
+function Stones({ b, canAct, tap, onMove }: BoardProps<StonesView>) {
+  const [pick, setPick] = useState<{ pile: number; take: number } | null>(null);
+  const most = (p: number) => (b.maxTake > 0 ? Math.min(b.maxTake, b.piles[p]!) : b.piles[p]!);
+  return (
+    <>
+      <div className="board-stones" role="group" aria-label="Stone piles">
+        {b.piles.map((n, p) => (
+          <div key={p} className="stone-pile">
+            <span className="stone-pile__label">Pile {p + 1}</span>
+            <div className="stone-pile__stones">
+              {[...Array(n).keys()].map((k) => {
+                const chosen = pick?.pile === p && k >= n - pick.take;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`pebble ${chosen ? 'is-picked' : ''} ${b.last?.pile === p ? 'is-touched' : ''}`}
+                    disabled={!canAct || n - k > most(p)}
+                    aria-label={`Take ${n - k} from pile ${p + 1}`}
+                    onClick={() => setPick({ pile: p, take: n - k })}
+                  />
+                );
+              })}
+              {n === 0 && <span className="hint">empty</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="board__status">
+        {b.last ? `${b.opponent} took ${b.last.take} from pile ${b.last.pile + 1}. ` : `${b.opponent} waits for you to move. `}
+        {pick ? `Take ${pick.take} from pile ${pick.pile + 1}?` : 'Click the stones to take (from the top of one pile).'}
+        <button
+          type="button"
+          className="btn btn--small btn--primary"
+          disabled={!canAct || !pick}
+          onClick={() => {
+            tap('click');
+            onMove(pick);
+            setPick(null);
+          }}
+        >
+          Take them
+        </button>
+        {b.maxTake > 0 ? `Up to ${b.maxTake} a turn. ` : 'Any number from one pile. '}
+        Last stone {b.lastWins ? 'wins' : 'loses'}. Games lost: {b.games}.
+      </p>
+      {b.suggest && <p className="puzzle__known-row">You see it: take {b.suggest.take} from pile {b.suggest.pile + 1}.</p>}
     </>
   );
 }

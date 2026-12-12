@@ -191,4 +191,42 @@ const stilthouse: Template = {
   loot: 'The witch\'s hoard, and her letters.',
 };
 
-export const FEN_TEMPLATES: Template[] = [tutorial, barrow, causeway, stilthouse];
+const ferrymansRest: Template = {
+  id: 'fen-ferry',
+  name: "Sample: The Ferryman's Rest",
+  group: 'chamber',
+  rulesetId: 'dnd5e-dungeon',
+  description:
+    'An inn on stilts where the fen ferry ties up. Get the cargo across without anything eating anything, read the picture in the reed screen, and beat the drowned ferryman at his game of stones. Uses the fen complications deck.',
+  shows: ['Ferry crossing', 'Reed lattice', "Hag's stones", 'Riddle door', 'Complications deck', 'Doom clock'],
+  face: { name: 'The Landing Stage', x: 480, content: 'A rotten jetty, a lantern on a pole, and a punt tied up below an inn on stilts. The windows are dark.' },
+  settings: { traceRounds: 22, distractRounds: 2, partyLevel: 3 },
+  extras: { complications: { every: 4 } },
+  specs: (rnd) => {
+    const ferry = deal(rnd, 'ferry', { count: 4 });
+    const stones = deal(rnd, 'stones', { piles: 3 });
+    const st = stones.board as { opponent: string };
+    st.opponent = 'The drowned ferryman';
+    return [
+      ['ferry', 'directory', 'entry', 0, 160, { name: 'The Punt', tier: 2, content: 'Everything reaches the inn side whole. The innkeeper\'s cat looks unimpressed.', puzzle: { kind: 'ferry', mode: 'hints', clue: (ferry.clue), board: ferry.board } }],
+      ['screen', 'directory', 'entry', 320, 160, { name: 'The Reed Screen', tier: 1, content: 'Behind the screen, a bolt-hole with a purse of 20 gp and a key carved with a heron.', puzzle: { kind: 'weave', mode: 'hints', clue: 'A screen of woven reeds hides the back door, its knots cut with numbers along the top and side. Push reeds through until every row and column matches its knots, and the screen will show its picture.', board: deal(rnd, 'weave', { picture: 0 }).board } }],
+      ['stones', 'directory', 'entry', 640, 160, { name: "The Ferryman's Game", tier: 2, content: 'The ferryman sighs like a drain and fades. On the table where he sat lies his ferry token.', puzzle: { kind: 'stones', mode: 'hints', clue: `A grey, dripping ferryman sits at a table with three piles of stones (${(stones.board as { piles: number[] }).piles.join(', ')}). "Fare's a game," he says. "You first. Take as many as you like from one pile. Whoever takes the last stone wins."`, board: stones.board } }],
+      ['door', 'root', 'entry', 320, 400, {
+        name: 'The Inn Door',
+        tier: 2,
+        requiresKeys: ['ferry', 'screen', 'stones'],
+        content: 'The door swings in on a warm common room, the fire still lit and nobody home.',
+        puzzle: { kind: 'riddle', mode: 'hints', clue: 'Burned into the door: "I carry everyone and go nowhere. Pay me and I take you away; forget me and I keep you. What am I?"', answer: 'ferry | the ferry | a ferry | river | the river' },
+      }],
+      ['common', 'data', 'door', 320, 560, { name: 'The Common Room', tier: 1, content: 'The ledger behind the bar: the ferryman drowned with the fares of a whole year in his coat. The coat is still in the reeds somewhere.' }],
+      ['mist', 'trace', 'entry', 960, 400, { name: 'The Mist Rises', tier: 2, variant: 'custom', content: 'The mist comes up off the water and the lights go out on the far bank. Whatever is out there can see you now.' }],
+    ];
+  },
+  objectives: [
+    ['root', undefined, 'Get into the inn', [{ kind: 'loot', title: 'A warm fire', text: 'Somewhere dry to take a long rest, and the inn\'s larder.' }]],
+    ['open', 'stones', "Win the ferryman's token", [{ kind: 'note', title: "The ferryman's token", text: 'Show it on any fen punt and the ride is free.' }], true],
+  ],
+  loot: 'The inn, for the night.',
+};
+
+export const FEN_TEMPLATES: Template[] = [tutorial, barrow, causeway, stilthouse, ferrymansRest];

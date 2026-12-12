@@ -3,8 +3,8 @@
 ## Chamber puzzles (shared boards)
 
 Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `bells`, `scales`, `statues`,
-`inlay`, `pour`) are worked piece by piece on a board the whole party shares. They live in
-`src/engine/boards.ts` and `src/engine/boards2.ts` (pure, no React):
+`inlay`, `pour`, `ferry`, `weave`, `stones`) are worked piece by piece on a board the whole party shares. They live in
+`src/engine/boards.ts`, `src/engine/boards2.ts` and `src/engine/boards3.ts` (pure, no React):
 
 - `Puzzle.board` is the design (`BoardSpec`, solution included, GM only). `Puzzle.onWrong` is what a
   wrong move costs: `none`, `failure` (failure count, guarding traps fire; plates, mirrors, scales and pour deal SRD
@@ -14,11 +14,12 @@ Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `
 - `applyMove(puzzle, state, move, hints)` applies one move: `{flip}`, `{tone}` / `{replay}`, `{slide}`,
   `{turn}` / `{release}`, `{step}` / `{back}`, `{turn}` (mirror), `{pull}`, `{toggle}` / `{weigh}`
   (scales), `{turn, back?}` (statues), `{piece, cell, rot}` / `{piece, remove}` (inlay), `{fill}` /
-  `{empty}` / `{pour: [from, to]}` / `{offer}` (pour). The session action is
+  `{empty}` / `{pour: [from, to]}` / `{offer}` (pour), `{carry: [items]}` (ferry), `{cell, mark}` (weave: 0 open,
+  1 reed, 2 marked empty), `{pile, take}` (stones; the guardian answers in the same move). The session action is
   `puzzleMove` (any player, any time); the GM has `gmResetBoard`.
 - Hints (study checks in `hints` mode) are per kind: a memory pair glimpsed, a note carved, a panel
   marked, a channel stone or mirror set fast, a safe plate shown, a rope to pull marked, an item's weight judged, a statue's facing shown, a
-  piece's place marked, the next pours worked out. Never all.
+  piece's place marked, the next pours worked out, the next crossing worked out, a reed shown, the winning take seen. Never all.
 - `randomBoard` only deals solvable, unsolved boards; `boardProblems` checks hand-made ones.
 
 UI: `src/app/components/BoardPuzzles.tsx` (one component per kind) and `ChamberStage.tsx`
@@ -120,3 +121,15 @@ on `NodeState.edge` (the next pick of that part) and `Session.nextCheck` (the pa
 `prep` (DC -2, at most -4), `hint`, `edge`. Lock sim only: `Encounter.tells` (listen for a part's
 tell, `NodeState.listened`), `Session.curseKnown` / `curseSpotted` (study the lock, Insight DC 15)
 and the `spiteful` curse. Cards live in `src/engine/complications.ts`.
+
+## The fen puzzles (boards3.ts)
+
+- **Ferry crossing** (`ferry`): items cross black water in a punt that carries the ferryman and 1 to 3 more.
+  Pairs in `enemies` may never be left on a bank without the ferryman; doing so fishes everything back to the
+  start (a wrong move). Deals 3 to 6 passengers, solvable, at least five crossings (BFS in `ferrySolution`).
+- **Reed lattice** (`weave`): a picture grid from run-length clues ("knots"). Any grid that matches every row and
+  column solves it, so ambiguous pictures are fine. Pictures are fen motifs (heron, lantern, frog, bulrush, moon)
+  or random knots 3 to 10 a side.
+- **Hag's stones** (`stones`): a take-away game against a guardian who plays perfectly (memoised search in
+  `stonesWin`). 1 to 3 piles, an optional limit per turn, last stone wins or loses. Only games the party (moving
+  first) can win are dealt or accepted. A lost game resets the piles and is a wrong move (default: the doom clock).

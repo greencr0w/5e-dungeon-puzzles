@@ -248,7 +248,9 @@ describe('demo chamber', () => {
   it('is a valid chamber with one of every chamber puzzle between them', async () => {
     const { demoChamber, demoVault } = await import('../src/app/sample');
     const { validateGraph } = await import('../src/engine');
-    const encs = [demoChamber(rs), demoVault(rs)];
+    const { FEN_TEMPLATES } = await import('../src/app/fen');
+    const { buildTemplate } = await import('../src/app/templates');
+    const encs = [demoChamber(rs), demoVault(rs), buildTemplate(rs, FEN_TEMPLATES.find((t) => t.id === 'fen-ferry')!)];
     for (const enc of encs) expect(validateGraph(enc, rs)).toEqual([]);
     const kinds = new Set(encs.flatMap((e) => e.nodes.map((n) => n.puzzle?.kind)).filter(Boolean));
     for (const k of BOARD_KINDS) expect(kinds.has(k)).toBe(true);

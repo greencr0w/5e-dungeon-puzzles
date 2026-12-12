@@ -10,7 +10,7 @@
 
 import type { Cue } from './sound';
 
-export type FxKind = 'gust' | 'dust' | 'jolt' | 'glow' | 'arcane' | 'acid' | 'fog' | 'wisp';
+export type FxKind = 'gust' | 'dust' | 'jolt' | 'glow' | 'arcane' | 'acid' | 'fog' | 'wisp' | 'ripple';
 export type FxStrength = 1 | 2 | 3;
 export type AtmosphereLevel = 'off' | 'subtle' | 'intense';
 
@@ -29,7 +29,7 @@ export function trigger(kind: FxKind, strength: FxStrength = 1, cue?: Cue) {
 
 /** How long each effect shows, in ms. */
 export function durationOf(kind: FxKind, strength: FxStrength): number {
-  const table: Record<FxKind, number> = { gust: 1400, dust: 2600, jolt: 600, glow: 1300, arcane: 1500, acid: 1800, fog: 6000, wisp: 7000 };
+  const table: Record<FxKind, number> = { gust: 1400, dust: 2600, jolt: 600, glow: 1300, arcane: 1500, acid: 1800, fog: 6000, wisp: 7000, ripple: 1800 };
   return table[kind] + (strength - 1) * 200;
 }
 
@@ -63,7 +63,8 @@ export function fxFor(events: string[]): { kind: FxKind; strength: FxStrength } 
   if (has('victory')) return { kind: 'glow', strength: 3 };
   if (has('glyph', 'shockgrid', 'threatHit', 'deepDiveDamage', 'feedback', 'mimic-bite', 'backlash')) return { kind: 'jolt', strength: 3 };
   if (has('watch-alerted')) return { kind: 'gust', strength: 3 };
-  if (has('puzzle-solved', 'puzzle-edge')) return { kind: 'arcane', strength: 2 };
+  if (has('puzzle-solved')) return { kind: 'ripple', strength: 2 };
+  if (has('puzzle-edge')) return { kind: 'arcane', strength: 2 };
   if (has('spite')) return { kind: 'jolt', strength: 2 };
   if (has('complication')) return { kind: 'gust', strength: 1 };
   if (has('curse-spotted')) return { kind: 'arcane', strength: 1 };

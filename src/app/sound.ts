@@ -445,6 +445,9 @@ export function playFor(events: string[], opts: { quill?: boolean } = {}) {
 
 /** Which sound a log event makes, if any. */
 export function cueFor(event: string): Cue | null {
+  if (event === 'ferry-lost') return 'growl';
+  if (event === 'stones-lost') return 'fizzle';
+  if (event === 'stones-take') return 'dialClick';
   if (event === 'mimic-wakes' || event === 'mimic-bite') return 'bite';
   if (event === 'backlash') return 'backlash';
   if (event === 'victory') return 'victory';

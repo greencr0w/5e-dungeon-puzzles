@@ -30,6 +30,9 @@ export function Help() {
             <strong>The Bog Witch's Stilt-House</strong>: scales, pour and fill, shape inlay and a sliding seal, with a planning phase before the witch comes home.
           </li>
           <li>
+            <strong>The Ferryman's Rest</strong>: the ferry crossing, the reed lattice and the hag's stones, with complications every four rounds.
+          </li>
+          <li>
             <strong>Demos</strong>: <em>The Drowned Shrine</em> and <em>The Alchemist's Vault</em> have every chamber puzzle at least once.
           </li>
         </ul>
@@ -49,6 +52,9 @@ export function Help() {
           <li><strong>Mirrors and beams</strong>: light every gem, and keep the beam off the oil.</li>
           <li><strong>Bell pulls</strong>: each pull swings a bell and its neighbours; make them all ring.</li>
           <li><strong>Scales</strong>, <strong>statues</strong>, <strong>shape inlay</strong> and <strong>pour and fill</strong>: weigh, turn, fit and measure.</li>
+          <li><strong>Ferry crossing</strong>: get everything over the water in a small punt without leaving the wrong two alone together.</li>
+          <li><strong>Reed lattice</strong>: push reeds through so each row and column matches the knots beside it; a picture appears.</li>
+          <li><strong>Hag's stones</strong>: beat a guardian who never makes a mistake at a game of taking stones.</li>
           <li><strong>Riddles</strong> and the arcane and mechanical lock puzzles work on any feature too.</li>
         </ul>
 
