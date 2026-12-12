@@ -1,4 +1,7 @@
-import type { Puzzle, PuzzleKind, PuzzleMode } from './types';
+import { boardMaxHints, boardProblems, boardView, isBoardKind, randomBoard, readBoard } from './boards';
+import type { BoardView } from './boards';
+import type { BoardState } from './boards';
+import type { Puzzle, PuzzleKind, PuzzleMode, WrongCost } from './types';
 
 /**
  * Arcane lock puzzles. Pure helpers: checking an answer, what a player may see
@@ -11,16 +14,42 @@ import type { Puzzle, PuzzleKind, PuzzleMode } from './types';
  * check that earns hints is Arcana. Mechanical ones can be forced, and hints come
  * from listening and looking closely.
  */
-export const PUZZLE_KINDS: { id: PuzzleKind; label: string; help: string; arcane: boolean; hintCheck: string }[] = [
-  { id: 'runes', label: 'Rune sequence', help: 'Touch the glowing runes in the right order.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
-  { id: 'rings', label: 'Rotating rings', help: 'Turn the rings until their symbols line up.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
-  { id: 'riddle', label: 'Command word', help: 'Speak the answer to a riddle.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
-  { id: 'sigil', label: 'Sigil tracing', help: 'Trace the sigil without lifting the stylus. A wrong trace lashes back.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
-  { id: 'elements', label: 'Elemental keys', help: 'Set the right element in each socket.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
-  { id: 'dial', label: 'Combination dial', help: 'Turn the dial to each number in turn. Listening at the dial gives the numbers away.', arcane: false, hintCheck: 'Wisdom (Perception)' },
-  { id: 'wards', label: 'Warded keyway', help: 'Cut a key blank so its bit slips past every ward. Peering into the keyway shows where the wards sit.', arcane: false, hintCheck: 'Intelligence (Investigation)' },
-  { id: 'levers', label: 'Lever tumblers', help: 'Lift each lever to exactly its gate. Lift one too far and the detector trips.', arcane: false, hintCheck: "Dexterity with thieves' tools" },
+export const PUZZLE_KINDS: { id: PuzzleKind; label: string; help: string; arcane: boolean; hintCheck: string; group: 'chamber' | 'arcane' | 'mechanical'; hintText?: string }[] = [
+  { id: 'memory', group: 'chamber', label: 'Memory tiles', help: 'Turn the tiles two at a time to find every matching pair.', arcane: true, hintCheck: 'Wisdom (Perception)', hintText: 'A sharp eye catches the carving through a crack: one pair is known' },
+  { id: 'chimes', group: 'chamber', label: 'Echo chimes', help: 'A statue plays a tune; play it back. Each time you do, the tune grows.', arcane: true, hintCheck: 'Intelligence (History) or a musical instrument', hintText: 'You recognise the old tune: another note is certain' },
+  { id: 'mural', group: 'chamber', label: 'Sliding mural', help: 'Slide the broken panels of a mural back into place.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'Scratches on the frame show where another panel belongs' },
+  { id: 'channels', group: 'chamber', label: 'Channels', help: 'Turn the carved stones so one channel runs from the source to the basin, then open the sluice.', arcane: true, hintCheck: 'Wisdom (Survival) or Intelligence (Investigation)', hintText: 'Old water stains show how another stone sat' },
+  { id: 'plates', group: 'chamber', label: 'Pressure plates', help: 'Cross a floor of carved plates. Only some glyphs are safe; the rest spring a trap.', arcane: true, hintCheck: 'Wisdom (Perception) or Intelligence (Investigation)', hintText: 'Dust lies undisturbed on another safe plate' },
+  { id: 'mirrors', group: 'chamber', label: 'Mirrors and beams', help: 'Turn the mirrors so the beam lights every gem, and keep it off the oil jars.', arcane: true, hintCheck: 'Intelligence (Arcana)', hintText: 'Scorch marks show the angle another mirror once stood at' },
+  { id: 'bells', group: 'chamber', label: 'Bell pulls', help: 'Each rope sounds its own bell and its neighbours. Make every bell ring at once.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'Wear on the ropes shows another that must be pulled' },
+  { id: 'runes', group: 'arcane', label: 'Rune sequence', help: 'Touch the glowing runes in the right order.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
+  { id: 'rings', group: 'arcane', label: 'Rotating rings', help: 'Turn the rings until their symbols line up.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
+  { id: 'riddle', group: 'arcane', label: 'Command word', help: 'Speak the answer to a riddle.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
+  { id: 'sigil', group: 'arcane', label: 'Sigil tracing', help: 'Trace the sigil without lifting the stylus. A wrong trace lashes back.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
+  { id: 'elements', group: 'arcane', label: 'Elemental keys', help: 'Set the right element in each socket.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
+  { id: 'dial', group: 'mechanical', label: 'Combination dial', help: 'Turn the dial to each number in turn. Listening at the dial gives the numbers away.', arcane: false, hintCheck: 'Wisdom (Perception)' },
+  { id: 'wards', group: 'mechanical', label: 'Warded keyway', help: 'Cut a key blank so its bit slips past every ward. Peering into the keyway shows where the wards sit.', arcane: false, hintCheck: 'Intelligence (Investigation)' },
+  { id: 'levers', group: 'mechanical', label: 'Lever tumblers', help: 'Lift each lever to exactly its gate. Lift one too far and the detector trips.', arcane: false, hintCheck: "Dexterity with thieves' tools" },
 ];
+
+export const isChamberPuzzle = (p: Pick<Puzzle, 'kind'>) => isBoardKind(p.kind);
+
+/** What a wrong move costs by default, per chamber puzzle kind. */
+const DEFAULT_WRONG: Partial<Record<PuzzleKind, WrongCost>> = {
+  memory: 'none',
+  chimes: 'clock',
+  mural: 'none',
+  channels: 'failure',
+  plates: 'failure',
+  mirrors: 'failure',
+  bells: 'none',
+};
+export const WRONG_COSTS: { id: WrongCost; label: string; help: string }[] = [
+  { id: 'none', label: 'Nothing but time', help: 'Wrong moves cost nothing.' },
+  { id: 'failure', label: 'A failed attempt', help: 'Traps guarding it fire and the failure count rises.' },
+  { id: 'clock', label: 'The doom clock speeds up', help: 'The doom clock loses a round.' },
+];
+export const wrongCost = (p: Puzzle): WrongCost => p.onWrong ?? DEFAULT_WRONG[p.kind] ?? 'failure';
 
 export const isArcanePuzzle = (p: Puzzle) => PUZZLE_KINDS.find((k) => k.id === p.kind)?.arcane ?? true;
 
@@ -53,6 +82,8 @@ export interface PuzzleView {
   hints: number;
   maxHints: number;
   tries: number;
+  /** Chamber puzzles: the shared board as players see it. */
+  board?: BoardView;
 }
 
 export function normalizeWord(text: string): string {
@@ -62,15 +93,22 @@ export function normalizeWord(text: string): string {
     .replace(/[^a-z0-9]/g, '');
 }
 
+/** Every accepted answer to a riddle (split on |). The first is the one hints spell out. */
+export function riddleAnswers(p: Pick<Puzzle, 'answer'>): string[] {
+  return (p.answer ?? '').split('|').map((a) => a.trim()).filter((a) => normalizeWord(a) !== '');
+}
+
 function partsOf(p: Puzzle): (number | string)[] {
-  if (p.kind === 'riddle') return [...(p.answer ?? '')];
+  if (isBoardKind(p.kind)) return [];
+  if (p.kind === 'riddle') return [...(riddleAnswers(p)[0] ?? '')];
   if (p.kind === 'elements') return p.sockets ?? [];
   return p.sequence ?? [];
 }
 
 /** How many hints a puzzle can give: never the whole answer. */
 export function maxHints(p: Puzzle): number {
-  if (p.kind === 'riddle') return Math.floor(normalizeWord(p.answer ?? '').length / 2);
+  if (isBoardKind(p.kind)) return boardMaxHints(p);
+  if (p.kind === 'riddle') return Math.floor(normalizeWord(riddleAnswers(p)[0] ?? '').length / 2);
   return Math.max(0, partsOf(p).length - 1);
 }
 
@@ -90,13 +128,13 @@ function riddleRevealed(answer: string, hints: number): (string | null)[] {
   return chars.map((c, i) => (/[a-z0-9]/i.test(c) ? (show.has(i) ? c.toUpperCase() : null) : c));
 }
 
-export function puzzleView(p: Puzzle, state: { puzzleSolved?: boolean; checkPassed?: boolean; hints?: number; puzzleTries?: number }): PuzzleView {
+export function puzzleView(p: Puzzle, state: { puzzleSolved?: boolean; checkPassed?: boolean; hints?: number; puzzleTries?: number; board?: BoardState }): PuzzleView {
   const hints = Math.min(state.hints ?? 0, maxHints(p));
   const parts = partsOf(p);
   const solved = !!state.puzzleSolved;
   const revealed =
     p.kind === 'riddle'
-      ? riddleRevealed(p.answer ?? '', solved ? 999 : hints)
+      ? riddleRevealed(riddleAnswers(p)[0] ?? '', solved ? 999 : hints)
       : parts.map((v, i) => (solved || i < hints ? v : null));
   return {
     kind: p.kind,
@@ -109,12 +147,14 @@ export function puzzleView(p: Puzzle, state: { puzzleSolved?: boolean; checkPass
     hints,
     maxHints: maxHints(p),
     tries: state.puzzleTries ?? 0,
+    ...(isBoardKind(p.kind) && p.board ? { board: boardView(p, state.board, hints, solved) } : {}),
   };
 }
 
 /** True if the answer solves the puzzle. Answers are numbers (runes, rings, sigil), element names, or a word. */
 export function checkAnswer(p: Puzzle, answer: unknown): boolean {
-  if (p.kind === 'riddle') return typeof answer === 'string' && normalizeWord(answer) !== '' && normalizeWord(answer) === normalizeWord(p.answer ?? '');
+  if (isBoardKind(p.kind)) return false;
+  if (p.kind === 'riddle') return typeof answer === 'string' && normalizeWord(answer) !== '' && riddleAnswers(p).some((a) => normalizeWord(answer) === normalizeWord(a));
   if (!Array.isArray(answer)) return false;
   const want = partsOf(p);
   if (answer.length !== want.length || want.length === 0) return false;
@@ -131,6 +171,7 @@ export function sigilAdjacent(a: number, b: number): boolean {
 
 /** Problems with a puzzle as designed, for the editor and import. */
 export function puzzleProblems(p: Puzzle): string[] {
+  if (isBoardKind(p.kind)) return boardProblems(p);
   const out: string[] = [];
   const seq = p.sequence ?? [];
   switch (p.kind) {
@@ -149,7 +190,7 @@ export function puzzleProblems(p: Puzzle): string[] {
       if (seq.some((n, i) => i > 0 && !sigilAdjacent(seq[i - 1]!, n))) out.push('Each stroke must go to a neighbouring point.');
       break;
     case 'riddle':
-      if (!normalizeWord(p.answer ?? '')) out.push('The riddle needs an answer.');
+      if (!riddleAnswers(p).length) out.push('The riddle needs an answer.');
       break;
     case 'dial':
       if (seq.length < 2 || seq.length > 5) out.push('A dial needs 2 to 5 numbers.');
@@ -176,6 +217,10 @@ export function puzzleProblems(p: Puzzle): string[] {
 /** A fresh random puzzle of a kind, for the editor. */
 export function randomPuzzle(kind: PuzzleKind, mode: PuzzleMode = 'and', rnd = Math.random): Puzzle {
   const pick = (n: number) => Math.floor(rnd() * n);
+  if (isBoardKind(kind)) {
+    const { board, clue } = randomBoard(kind, rnd);
+    return { kind, mode, clue, board };
+  }
   switch (kind) {
     case 'runes': {
       const pool = Array.from({ length: RUNE_COUNT }, (_, i) => i);
@@ -227,7 +272,13 @@ export function readPuzzle(raw: unknown): Puzzle | undefined {
   const mode = PUZZLE_MODES.find((m) => m.id === r.mode)?.id ?? 'and';
   const p: Puzzle = { kind, mode, clue: typeof r.clue === 'string' ? r.clue.slice(0, 1000) : '' };
   if (Array.isArray(r.sequence)) p.sequence = r.sequence.slice(0, 12).map((n) => Math.trunc(Number(n)) || 0);
-  if (typeof r.answer === 'string') p.answer = r.answer.slice(0, 80);
+  if (typeof r.answer === 'string') p.answer = r.answer.slice(0, 200);
   if (Array.isArray(r.sockets)) p.sockets = r.sockets.slice(0, 6).map((e) => String(e).toLowerCase());
+  if (isBoardKind(kind)) {
+    const board = readBoard(kind, r.board);
+    if (!board) return undefined;
+    p.board = board;
+  }
+  if (WRONG_COSTS.some((w) => w.id === r.onWrong)) p.onWrong = r.onWrong as WrongCost;
   return p;
 }

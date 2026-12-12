@@ -1,10 +1,11 @@
 import type { Ruleset } from '../engine/ruleset';
+import { dnd5eDungeon } from './dnd5e-dungeon';
 import { dnd5eLocks } from './dnd5e-locks';
 
 /** Every ruleset the app ships. Add new game systems here. */
-export const RULESETS: Ruleset[] = [dnd5eLocks];
+export const RULESETS: Ruleset[] = [dnd5eDungeon, dnd5eLocks];
 
-export const DEFAULT_RULESET_ID = dnd5eLocks.id;
+export const DEFAULT_RULESET_ID = dnd5eDungeon.id;
 
 /** Finds the ruleset an encounter was built with. Versions must match exactly. */
 export function findRuleset(id: string, version?: number): Ruleset | undefined {

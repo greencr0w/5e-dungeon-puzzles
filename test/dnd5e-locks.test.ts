@@ -7,8 +7,8 @@ import { DEFAULT_RULESET_ID } from '../src/rulesets';
 const total = (n: number) => ({ total: n, mode: 'normal' as const });
 
 describe('D&D 5e (2014) locks ruleset', () => {
-  it('is the app default', () => {
-    expect(DEFAULT_RULESET_ID).toBe('dnd5e-locks');
+  it('ships alongside the dungeon ruleset, which is the default', () => {
+    expect(DEFAULT_RULESET_ID).toBe('dnd5e-dungeon');
   });
 
   it('maps tiers 0 to 5 to the 5e DC ladder', () => {
