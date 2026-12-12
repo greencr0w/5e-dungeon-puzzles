@@ -111,6 +111,10 @@ export function Help() {
             you press <strong>Start the attempt</strong>, a complications deck (chambers draw fen cards: rising water, rolling fog, a settling floor), a
             timing bar on picks, listening for tells, and puzzles that give advantage. Minigames only ever give an edge; the d20 still decides.
           </li>
+          <li>
+            <strong>Install it.</strong> In Chrome or Edge use "Install app" in the address bar; on an iPhone or iPad use Share, then "Add to Home Screen".
+            Table mode then works without an internet connection.
+          </li>
         </ol>
 
         {auth.server ? (
@@ -165,10 +169,14 @@ export function Help() {
           </li>
         </ul>
 
-        <h2>Building a lock</h2>
+        <h2>Building a chamber or a lock</h2>
         <ul>
           <li>
-            <strong>New lock</strong> starts with the lock face. Select a part, then use the toolbar to add a part behind it. Drag parts to move them; drag from a
+            <strong>New chamber</strong> starts with an entrance. Add features behind it, tick "Add a puzzle" on a feature and pick a chamber puzzle; the
+            board is laid out for you; "Deal a new layout" deals another. A Doom clock part makes the chamber a race.
+          </li>
+          <li>
+            Locks and chests work as in the lockpicking sim: start from a lock sample, which opens with the lock face. Select a part, then use the toolbar to add a part behind it. Drag parts to move them; drag from a
             part's bottom dot to another's top dot to change what it sits behind.
           </li>
           <li>Each part's tier sets its DC: Crude 5, Simple 10, Average 15, Good 20, Masterwork 25, Legendary 30.</li>
