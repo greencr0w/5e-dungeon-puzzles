@@ -63,7 +63,7 @@ Every layout the editor deals is checked to be solvable, and the GM can resize i
 
 The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceiling, pouring sand or a waking guardian, counting down from the moment the party enters. Anyone can try to hold it back (+2 rounds, DC +1 each time).
 
-**Online play.** The GM presses **Play online** and players join with a six-letter code from their own devices; everyone works the same boards live. The server enforces roles and only ever sends players what they may see. The GM account can be preset from the server settings (`GM_USERNAME`, `GM_PASSWORD`), and the GM can make player accounts with passwords ahead of the game.
+**Online play.** The GM presses **Play online** and players join with a six-letter code from their own devices; everyone works the same boards live. The server enforces roles and only ever sends players what they may see. The GM account can be preset from the server settings (`GM_USERNAME`, `GM_PASSWORD`), and the GM can make player accounts with passwords ahead of the game. Signed-in GMs share chambers in a shared template library, and the tool installs as an app on phones and desktops.
 
 ## Screenshots
 
