@@ -1,5 +1,7 @@
-import { addNode, createEncounter } from '../engine';
-import type { Encounter, NetNode, Objective, Ruleset } from '../engine';
+import { addNode, createEncounter, seededRng } from '../engine';
+import type { Encounter, NetNode, Objective, Rng, Ruleset } from '../engine';
+import { CHAMBER_TUTORIAL_NAME, FEN_TEMPLATES } from './fen';
+import { demoChamber, demoEncounter, demoVault, heistEncounter, wardedDemoEncounter } from './sample';
 
 /**
  * Ready-made sample locks for the library, each built to show off a group of
@@ -11,7 +13,7 @@ import type { Encounter, NetNode, Objective, Ruleset } from '../engine';
  */
 
 type Partial2 = Partial<NetNode> & { guardKeys?: string[]; requiresKeys?: string[] };
-type Spec = [key: string, type: NetNode['type'], parent: string, x: number, y: number, partial?: Partial2];
+export type Spec = [key: string, type: NetNode['type'], parent: string, x: number, y: number, partial?: Partial2];
 
 export interface Template {
   id: string;
@@ -22,9 +24,18 @@ export interface Template {
   shows: string[];
   /** Shown first, and starts the step-by-step coach on the run screen. */
   tutorial?: boolean;
+  /** Where it is listed: dungeon chambers (the default), demos, or locks and chests. */
+  group?: 'chamber' | 'demo' | 'lock';
+  /** Rules it is built for, whatever is picked in the library (chambers use the dungeon rules). */
+  rulesetId?: string;
+  /** A ready-made builder (the demos) instead of face and specs. */
+  build?: (ruleset: Ruleset) => Encounter;
   /** The lock face (entry part): its name and where it sits on the map. */
-  face: { name: string; x: number; content?: string };
-  specs: Spec[];
+  face?: { name: string; x: number; content?: string };
+  /** The parts. A function gets a seeded random source, for dealing puzzle boards the same way every time. */
+  specs?: Spec[] | ((rnd: Rng) => Spec[]);
+  /** Table extras: complications, planning, timing bar, tells. */
+  extras?: Pick<Encounter, 'complications' | 'planning' | 'timingBar' | 'tells'>;
   settings?: Encounter['settings'];
   failureThreshold?: number;
   showDcsToPlayers?: boolean;
@@ -36,10 +47,13 @@ export interface Template {
 
 /** Builds a fresh lock (new ids every time) from a template. */
 export function buildTemplate(ruleset: Ruleset, t: Template): Encounter {
+  if (t.build) return t.build(ruleset);
+  const face = t.face ?? { name: 'Entrance', x: 480 };
   let enc = createEncounter(ruleset, t.name);
-  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: t.face.name, position: { x: t.face.x, y: 0 }, ...(t.face.content ? { content: t.face.content } : {}) })) };
+  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: face.name, position: { x: face.x, y: 0 }, ...(face.content ? { content: face.content } : {}) })) };
   const ids: Record<string, string> = { entry: enc.nodes[0]!.id };
-  for (const [key, type, parent, x, y, partial = {}] of t.specs) {
+  const specs = typeof t.specs === 'function' ? t.specs(seededRng(hashId(t.id))) : (t.specs ?? []);
+  for (const [key, type, parent, x, y, partial = {}] of specs) {
     const { guardKeys, requiresKeys, ...rest } = partial;
     const parentId = ids[parent];
     if (!parentId) throw new Error(`Template ${t.id}: part "${key}" comes before its parent "${parent}"`);
@@ -70,7 +84,15 @@ export function buildTemplate(ruleset: Ruleset, t: Template): Encounter {
     ...(objectives.length ? { objectives } : {}),
     ...(t.objectiveMode ? { objectiveMode: t.objectiveMode } : {}),
     ...(t.loot ? { loot: t.loot } : {}),
+    ...(t.extras ?? {}),
   };
+}
+
+/** A stable seed from a template id. */
+function hashId(id: string): number {
+  let h = 2166136261;
+  for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return h >>> 0;
 }
 
 function missing(t: Template, key: string): never {
@@ -95,7 +117,7 @@ export const TUTORIAL_PARTS = {
 
 const P = TUTORIAL_PARTS;
 
-export const TEMPLATES: Template[] = [
+const LOCK_SAMPLES: Template[] = [
   {
     id: 'tutorial',
     name: TUTORIAL_NAME,
@@ -358,6 +380,23 @@ export const TEMPLATES: Template[] = [
     objectiveMode: 'all',
   },
 ];
+
+/** The ready-made demos, as library cards. */
+const DEMOS: Template[] = [
+  { id: 'demo-shrine', group: 'demo', rulesetId: 'dnd5e-dungeon', name: 'Demo: The Drowned Shrine', build: demoChamber, description: 'One of each of the first seven chamber puzzles, a doom clock, a trap and a riddle door.', shows: ['Memory tiles', 'Echo chimes', 'Sliding mural', 'Channels', 'Pressure plates', 'Mirrors and beams', 'Bell pulls', 'Riddle door'] },
+  { id: 'demo-vault', group: 'demo', rulesetId: 'dnd5e-dungeon', name: "Demo: The Alchemist's Vault", build: demoVault, description: 'Scales, statues, shape inlay and pour and fill behind a riddle door, with choking fumes.', shows: ['Scales', 'Statues', 'Shape inlay', 'Pour and fill', 'Riddle door'] },
+  { id: 'demo-lock', group: 'lock', name: 'Demo lock', build: demoEncounter, description: 'A lock that uses every part type.', shows: ['Every part type'] },
+  { id: 'demo-warded', group: 'lock', name: "Demo: The Archmage's Coffer", build: wardedDemoEncounter, description: 'A wizard\'s coffer with an Arcane Lock, a Glyph of Warding, an Alarm, an illusion and gnomish techno-arcana.', shows: ['Wards', 'Detect Magic', 'Dispel Magic', 'Techno-arcana'] },
+  { id: 'demo-heist', group: 'lock', name: 'Demo heist', build: heistEncounter, description: 'A heist with planning, complications, tells, the timing bar and edge puzzles.', shows: ['Planning', 'Complications', 'Tells', 'Timing bar', 'Edge puzzles'] },
+];
+
+for (const t of LOCK_SAMPLES) t.group = 'lock';
+
+/** Every library card: fen chambers (tutorial first), then the demos, then locks and chests. */
+export const TEMPLATES: Template[] = [...FEN_TEMPLATES, ...DEMOS, ...LOCK_SAMPLES];
+
+/** Which tutorial a lock or chamber is: the chamber coach or the lock coach. */
+export const isChamberTutorial = (e: Pick<Encounter, 'name'>) => e.name === CHAMBER_TUTORIAL_NAME;
 
 /** A sample's name without the "Sample: " or "Tutorial: " prefix. */
 export const shortName = (t: Template) => t.name.replace(/^(Sample|Tutorial): /, '');

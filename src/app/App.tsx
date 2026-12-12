@@ -73,6 +73,12 @@ export function App() {
 
   return (
     <div className="app">
+      <div className="fen" aria-hidden="true">
+        <div className="fen__glow" />
+        <div className="fen__fog fen__fog--far" />
+        <div className="fen__reeds" />
+        <div className="fen__fog fen__fog--near" />
+      </div>
       <header className="topbar">
         {isPlayerWindow ? (
           <span className="brand">
@@ -144,13 +150,15 @@ function Vigil() {
     return () => clearInterval(t);
   }, []);
   return (
-    <span className="vigil" title="The hour, by the bells">
-      <svg className="vigil__candle" viewBox="0 0 16 28" aria-hidden="true">
-        <ellipse className="vigil__halo" cx="8" cy="7" rx="7" ry="7" />
-        <path className="vigil__flame" d="M8 1 C10.5 5 11 7.5 8 11 C5 7.5 5.5 5 8 1 Z" />
-        <path d="M5 12 h6 v13 h-6 z" fill="#d8c8a4" />
-        <path d="M5 12 q1.5 3 0 5" stroke="#bfae88" fill="none" />
-        <path d="M2 25 h12 v2 h-12 z" fill="var(--iron-hi)" />
+    <span className="vigil" title="The hour, by the bells across the fen">
+      <svg className="vigil__candle vigil__lantern" viewBox="0 0 18 30" aria-hidden="true">
+        <path d="M9 0.5 a2.2 2.2 0 1 1 0 4.4 a2.2 2.2 0 1 1 0 -4.4" fill="none" stroke="var(--iron-hi)" strokeWidth="1" />
+        <path d="M4 7 h10 l-2 -2.5 h-6 z" fill="var(--iron-hi)" />
+        <ellipse className="vigil__halo" cx="9" cy="16" rx="8.5" ry="9" />
+        <path d="M4.5 7.5 h9 v15 h-9 z" fill="rgba(233, 168, 78, 0.16)" stroke="var(--iron-hi)" strokeWidth="1" />
+        <path className="vigil__flame" d="M9 11 C11 14 11.4 16.5 9 19 C6.6 16.5 7 14 9 11 Z" />
+        <path d="M9 7.5 v15" stroke="var(--iron-hi)" strokeWidth="0.6" />
+        <path d="M3 22.5 h12 v2.5 h-12 z" fill="var(--iron-hi)" />
       </svg>
       <span className="vigil__hour">{canonicalHour(hour)}</span>
     </span>
@@ -193,7 +201,7 @@ function EffectsMenu({ prefs, setPref }: { prefs: Prefs; setPref: (p: Partial<Pr
       </summary>
       <div className="fxmenu__panel">
         <label className="check" title="Flickering candle glow, soot vignette and grain">
-          <input type="checkbox" checked={prefs.scanlines} onChange={(e) => setPref({ scanlines: e.target.checked })} /> Candlelight
+          <input type="checkbox" checked={prefs.scanlines} onChange={(e) => setPref({ scanlines: e.target.checked })} /> Lantern light
         </label>
         <div className="fxmenu__row fxmenu__row--stack">
           <span className={still ? 'hint' : ''}>Atmosphere (draughts, dust, traps)</span>

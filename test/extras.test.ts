@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   COMPLICATIONS,
+  defaultDeck,
   RIDDLES,
   addNode,
   applyAction,
@@ -165,8 +166,10 @@ describe('complications deck', () => {
     const { enc, s } = lock({ complications: { every: 1 } }, { noiseLimit: 10 }, true);
     let x = s;
     const rng = seededRng(5);
-    for (let i = 0; i < COMPLICATIONS.length; i++) x = gm(enc, x, { type: 'nextRound' }, { rng });
-    expect(new Set(x.deck!.drawn.map((d) => d.card)).size).toBe(COMPLICATIONS.length);
+    const deck = defaultDeck(rs.id);
+    for (let i = 0; i < deck.length; i++) x = gm(enc, x, { type: 'nextRound' }, { rng });
+    expect(new Set(x.deck!.drawn.map((d) => d.card)).size).toBe(deck.length);
+    expect(x.deck!.drawn.every((d) => deck.some((c) => c.id === d.card))).toBe(true);
   });
   it('every card can be drawn, and players cannot draw', () => {
     for (const c of COMPLICATIONS) {
@@ -201,5 +204,20 @@ describe('demo heist', () => {
     const tiles = puzzles.find((p) => p.kind === 'tiles')!;
     expect(checkAnswer(tiles, tiles.sequence)).toBe(true);
     expect(enc.planning?.rolls).toBe(3);
+  });
+});
+
+describe('chamber complications', () => {
+  it('a chamber draws from the chamber deck by default', () => {
+    expect(defaultDeck('dnd5e-dungeon').every((c) => c.deck === 'chamber')).toBe(true);
+    expect(defaultDeck('dnd5e-locks').every((c) => c.deck === 'lock')).toBe(true);
+    expect(defaultDeck('dnd5e-dungeon').length).toBeGreaterThan(5);
+  });
+  it('the mud holds: the doom clock gains a round; the water rises: it loses one', () => {
+    const { enc, s } = lock({ complications: { every: 0, cards: ['mud-holds'] } }, {}, true);
+    const before = s.trace!.remaining;
+    expect(gm(enc, s, { type: 'gmDrawComplication' }).trace!.remaining).toBe(before + 1);
+    const w = lock({ complications: { every: 0, cards: ['water-rises'] } }, {}, true);
+    expect(gm(w.enc, w.s, { type: 'gmDrawComplication' }).trace!.remaining).toBe(before - 1);
   });
 });

@@ -43,16 +43,16 @@ export function LockFace({
       <svg className="lockface__svg" viewBox={`0 0 ${width} ${H}`} role="group" aria-label="Lock face">
         <defs>
           <linearGradient id="lf-brass" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#c89b5c" />
-            <stop offset="1" stopColor="#7d5528" />
+            <stop offset="0" stopColor="#a1b074" />
+            <stop offset="1" stopColor="#546c39" />
           </linearGradient>
           <linearGradient id="lf-iron" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#3a3027" />
-            <stop offset="1" stopColor="#1a1410" />
+            <stop offset="0" stopColor="#2d3829" />
+            <stop offset="1" stopColor="#131911" />
           </linearGradient>
           <linearGradient id="lf-plug" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0" stopColor="#2a221b" />
-            <stop offset="1" stopColor="#120e0b" />
+            <stop offset="0" stopColor="#20281d" />
+            <stop offset="1" stopColor="#0d110c" />
           </linearGradient>
         </defs>
 

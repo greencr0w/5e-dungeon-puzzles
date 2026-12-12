@@ -1,4 +1,4 @@
-import { COMPLICATIONS } from '../../engine';
+import { COMPLICATIONS, defaultDeck } from '../../engine';
 import type { Encounter } from '../../engine';
 
 /**
@@ -13,7 +13,10 @@ export function ExtrasSettings({ encounter, onChange }: { encounter: Encounter; 
   };
   const on = !!(encounter.timingBar || encounter.planning || encounter.complications || encounter.tells);
   const deck = encounter.complications;
-  const chosen = new Set(deck?.cards?.length ? deck.cards : COMPLICATIONS.map((c) => c.id));
+  const fallback = defaultDeck(encounter.ruleset.id);
+  const chosen = new Set(deck?.cards?.length ? deck.cards : fallback.map((c) => c.id));
+  // This rule set's own cards first, then the other deck's, which can be mixed in.
+  const cards = [...fallback, ...COMPLICATIONS.filter((c) => !fallback.includes(c))];
   return (
     <details className="panel" open={on}>
       <summary>Table extras: timing bar, planning, complications, tells</summary>
@@ -50,8 +53,8 @@ export function ExtrasSettings({ encounter, onChange }: { encounter: Encounter; 
             <input type="number" min={0} max={20} value={deck.every} onChange={(e) => onChange({ complications: { ...deck, every: int(e.target.value, 0, 20, 2) } })} />
           </label>
           <div className="mods">
-            {COMPLICATIONS.map((c) => (
-              <label key={c.id} className="check" title={c.text}>
+            {cards.map((c) => (
+              <label key={c.id} className={`check ${fallback.includes(c) ? '' : 'check--other'}`} title={c.text}>
                 <input
                   type="checkbox"
                   checked={chosen.has(c.id)}
@@ -59,8 +62,9 @@ export function ExtrasSettings({ encounter, onChange }: { encounter: Encounter; 
                     const next = new Set(chosen);
                     if (e.target.checked) next.add(c.id);
                     else next.delete(c.id);
-                    const cards = COMPLICATIONS.map((x) => x.id).filter((id) => next.has(id));
-                    onChange({ complications: { ...deck, cards: cards.length === COMPLICATIONS.length ? undefined : cards.length ? cards : [c.id] } });
+                    const picked = cards.map((x) => x.id).filter((id) => next.has(id));
+                    const same = picked.length === fallback.length && fallback.every((x) => next.has(x.id));
+                    onChange({ complications: { ...deck, cards: same ? undefined : picked.length ? picked : [c.id] } });
                   }}
                 />
                 {c.title}
@@ -69,7 +73,7 @@ export function ExtrasSettings({ encounter, onChange }: { encounter: Encounter; 
           </div>
         </>
       )}
-      <p className="hint">A random twist each draw: a guard change, a guttering candle, shifting wards, steady hands... Everyone sees the card.</p>
+      <p className="hint">A random twist each draw: rising water, rolling fog, a settling floor, a guard change, steady hands... Everyone sees the card. Faded cards come from the other deck (locks or chambers) and can be mixed in.</p>
 
       <label className="check">
         <input type="checkbox" checked={!!encounter.tells} onChange={(e) => onChange({ tells: e.target.checked || undefined })} /> Sound and feel tells

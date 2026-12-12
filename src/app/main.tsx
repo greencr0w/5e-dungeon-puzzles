@@ -6,7 +6,9 @@ import '@fontsource/im-fell-english/400.css';
 import '@fontsource/im-fell-english/400-italic.css';
 import '@fontsource/alegreya/400.css';
 import '@fontsource/alegreya/700.css';
+import '@fontsource/uncial-antiqua/400.css';
 import './styles.css';
+import './marsh.css';
 import { App } from './App';
 
 createRoot(document.getElementById('root')!).render(

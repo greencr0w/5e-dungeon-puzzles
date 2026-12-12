@@ -6,7 +6,7 @@ import type { CheckResult, PhraseKey, Ruleset } from './ruleset';
 import { NODE_CATEGORY, isCountermeasure } from './types';
 import { EDGE_TRIES, PUZZLE_KINDS, checkAnswer, isArcanePuzzle, isChamberPuzzle, maxHints, wrongCost } from './puzzle';
 import { applyMove, initialBoard, MEMORY_FACES } from './boards';
-import { COMPLICATIONS } from './complications';
+import { COMPLICATIONS, defaultDeck } from './complications';
 import { arcanaOf, dispelDc, identifyDc, parseDice, veiled, wardActive, wardBars, wardKnown, wardState, wordMatches } from './arcana';
 import type { WardPurpose, WardState } from './arcana';
 import type {
@@ -251,7 +251,7 @@ export function startSession(enc: Encounter, ruleset: Ruleset, now = new Date())
   if (enc.complications) session.deck = { pile: deckCards(enc), drawn: [] };
   if (planning) {
     session.planning = { active: true, rollsLeft: planning.rolls, intel: 0 };
-    pushLog(session, 'info', 'planning-start', `PLANNING: before anyone touches the lock, the party may make ${planning.rolls} scouting check${planning.rolls === 1 ? '' : 's'} (DC ${planning.dc}) to case the place. The GM starts the attempt.`);
+    pushLog(session, 'info', 'planning-start', `PLANNING: before anyone touches a thing, the party may make ${planning.rolls} scouting check${planning.rolls === 1 ? '' : 's'} (DC ${planning.dc}) to case the place. The GM starts the attempt.`);
   } else fireStartTraps(enc, session, ruleset, {});
   return session;
 }
@@ -2405,7 +2405,7 @@ export function gmStartRun(enc: Encounter, session: Session, rs: Ruleset, opts: 
 
 export function deckCards(enc: Encounter): string[] {
   const chosen = enc.complications?.cards?.length ? new Set(enc.complications.cards) : null;
-  return COMPLICATIONS.filter((c) => !chosen || chosen.has(c.id)).map((c) => c.id);
+  return (chosen ? COMPLICATIONS.filter((c) => chosen.has(c.id)) : defaultDeck(enc.ruleset.id)).map((c) => c.id);
 }
 
 function pickOne<T>(list: T[], opts: Opts): T | undefined {
@@ -2425,8 +2425,8 @@ function drawComplication(enc: Encounter, s: Session, rs: Ruleset, opts: Opts) {
   const now = opts.now ?? Date.now();
   const lockedKnown = enc.nodes.filter((n) => nodeState(s, n.id).discovered && !nodeState(s, n.id).unlocked && n.type !== 'entry' && !isCountermeasure(n.type));
   let detail = '';
-  switch (id) {
-    case 'guard-change': {
+  switch (card.effect) {
+    case 'clock-faster': {
       const walking = s.trace;
       if (walking && patrolRules(rs) && !walking.paused) {
         shiftCountdown(rs, enc, walking, -1);
@@ -2434,29 +2434,35 @@ function drawComplication(enc: Encounter, s: Session, rs: Ruleset, opts: Opts) {
       } else addNoise(enc, s, rs, 1, undefined, opts);
       break;
     }
-    case 'candle-gutters':
+    case 'clock-slower': {
+      const c = s.trace;
+      if (c && patrolRules(rs) && !c.paused) shiftCountdown(rs, enc, c, 1);
+      else detail = ' (no clock running: no effect)';
+      break;
+    }
+    case 'disadvantage':
       s.nextCheck = mergeBoost(s.nextCheck, { disadvantage: true, from: card.title });
       break;
-    case 'quiet-moment':
+    case 'bonus':
       s.nextCheck = mergeBoost(s.nextCheck, { bonus: 2, from: card.title });
       break;
-    case 'steady-hands':
+    case 'advantage':
       s.nextCheck = mergeBoost(s.nextCheck, { advantage: true, from: card.title });
       break;
-    case 'wards-shift':
-    case 'worn-tumbler': {
+    case 'dc-up':
+    case 'dc-down': {
       const n = pickOne(lockedKnown, opts);
       if (n) {
         const ns = st(s, n);
-        ns.dcMod = (ns.dcMod ?? 0) + (id === 'wards-shift' ? 2 : -2);
+        ns.dcMod = (ns.dcMod ?? 0) + (card.effect === 'dc-up' ? 2 : -2);
         detail = ` (${n.name})`;
       } else detail = ' (no locked part in sight: no effect)';
       break;
     }
-    case 'cart-rumbles':
+    case 'noise-down':
       if (s.noise && !s.noiseAlerted) s.noise = Math.max(0, s.noise - 2);
       break;
-    case 'dog-barks':
+    case 'noise-up':
       addNoise(enc, s, rs, 2, undefined, opts);
       break;
     case 'trap-resets': {
@@ -2471,7 +2477,7 @@ function drawComplication(enc: Encounter, s: Session, rs: Ruleset, opts: Opts) {
       } else detail = ' (nothing to reset)';
       break;
     }
-    case 'smudged-notes':
+    case 'lose-hint':
       for (const n of enc.nodes) {
         const ns = s.nodes[n.id];
         if (n.puzzle && ns && !ns.puzzleSolved && (ns.hints ?? 0) > 0) ns.hints! -= 1;

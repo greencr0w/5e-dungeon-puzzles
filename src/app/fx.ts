@@ -1,5 +1,6 @@
 /**
- * Atmosphere: the candle guttering in a draught, dust sifting from the beams,
+ * Atmosphere: fog rolling over the fen, wisps drifting at the edge of sight, the
+ * lantern guttering in a draught,
  * and short effects when something happens at the lock (a trap jolts the
  * screen, the bolt drawing back throws a warm glow, magic leaves a faint ring of
  * runes). Anything can ask for one with trigger(); the AtmosphereLayer in App
@@ -9,7 +10,7 @@
 
 import type { Cue } from './sound';
 
-export type FxKind = 'gust' | 'dust' | 'jolt' | 'glow' | 'arcane' | 'acid';
+export type FxKind = 'gust' | 'dust' | 'jolt' | 'glow' | 'arcane' | 'acid' | 'fog' | 'wisp';
 export type FxStrength = 1 | 2 | 3;
 export type AtmosphereLevel = 'off' | 'subtle' | 'intense';
 
@@ -28,7 +29,7 @@ export function trigger(kind: FxKind, strength: FxStrength = 1, cue?: Cue) {
 
 /** How long each effect shows, in ms. */
 export function durationOf(kind: FxKind, strength: FxStrength): number {
-  const table: Record<FxKind, number> = { gust: 1400, dust: 2600, jolt: 600, glow: 1300, arcane: 1500, acid: 1800 };
+  const table: Record<FxKind, number> = { gust: 1400, dust: 2600, jolt: 600, glow: 1300, arcane: 1500, acid: 1800, fog: 6000, wisp: 7000 };
   return table[kind] + (strength - 1) * 200;
 }
 
@@ -39,15 +40,20 @@ export const AMBIENT_GAP: Record<Exclude<AtmosphereLevel, 'off'>, [number, numbe
 };
 
 /**
- * Picks an ambient moment: a draught that makes the candle gutter, dust from
- * the beams as timber creaks, or just a sound (a drip, a far-off bell).
+ * Picks an ambient moment, out in the fen: a fog bank rolling through, a
+ * will-o'-wisp drifting past at the edge of sight, the lantern guttering, or
+ * just a sound (frogs, a bubble in the mud, a drip, a wading bird far off).
  */
 export function ambientPick(level: Exclude<AtmosphereLevel, 'off'>, rnd = Math.random): { kind: FxKind | null; strength: FxStrength; cue: Cue } {
   const r = rnd();
   const strength: FxStrength = level === 'intense' && rnd() < 0.4 ? 2 : 1;
-  if (r < 0.35) return { kind: 'gust', strength, cue: 'wind' };
-  if (r < 0.6) return { kind: 'dust', strength, cue: 'creak' };
+  if (r < 0.22) return { kind: 'fog', strength, cue: 'wind' };
+  if (r < 0.38) return { kind: 'wisp', strength, cue: 'wisp' };
+  if (r < 0.48) return { kind: 'gust', strength, cue: 'wind' };
+  if (r < 0.64) return { kind: null, strength, cue: 'frog' };
+  if (r < 0.76) return { kind: null, strength, cue: 'bubble' };
   if (r < 0.88) return { kind: null, strength, cue: 'drip' };
+  if (r < 0.95) return { kind: null, strength, cue: 'marshBird' };
   return { kind: null, strength, cue: 'distantBell' };
 }
 

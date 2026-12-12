@@ -34,7 +34,7 @@ export function PlanningPanel({
         Planning <span className="intel-count">{p.intel} intel</span>
       </h3>
       <p className="hint">
-        Before anyone touches the lock, case the place ({p.rollsLeft} check{p.rollsLeft === 1 ? '' : 's'} left, DC {p.dc}): ask around, watch the guards, bribe a servant. A success gives 1 intel (2
+        Before anyone touches a thing, case the place ({p.rollsLeft} check{p.rollsLeft === 1 ? '' : 's'} left, DC {p.dc}): ask around, watch the approach, read the old signs. A success gives 1 intel (2
         if it beats the DC by 10). Failing by 5 or more gets someone noticed{view.noiseLimit ? ' (+1 noise)' : ''}.
       </p>
       {canScout && p.rollsLeft > 0 && (
@@ -47,7 +47,7 @@ export function PlanningPanel({
         </CheckForm>
       )}
       <div className="btn-row">
-        <button className="btn btn--small" disabled={!can || !p.canReveal} onClick={() => onSpend('reveal')} title="Learn about the next part of the lock">
+        <button className="btn btn--small" disabled={!can || !p.canReveal} onClick={() => onSpend('reveal')} title="Learn about the next hidden part">
           Learn a part
         </button>
         <button className="btn btn--small" disabled={!can || !sel} onClick={() => sel && onSpend('prep', sel.id)} title="DC −2 on the selected part (at most −4)">
@@ -60,7 +60,7 @@ export function PlanningPanel({
           Inside tip
         </button>
       </div>
-      {!sel && p.intel > 0 && <p className="hint">Select a locked part to spend intel on it.</p>}
+      {!sel && p.intel > 0 && <p className="hint">Select a locked feature to spend intel on it.</p>}
       {gm && (
         <button className="btn btn--primary" onClick={onStart}>
           Start the attempt

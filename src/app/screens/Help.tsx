@@ -8,18 +8,59 @@ export function Help() {
       <div className="library prose">
         <h1 className="glow">How to play</h1>
         <p>
-          The GM builds a lock out of <strong>parts</strong>: pins, wards, the bolt, puzzles, traps and whatever lies behind it. The players' lockpickers work
-          it one part at a time with Dexterity checks using thieves' tools (D&amp;D 5e, 2014 rules). Failed picks add up, make noise and set off{' '}
-          <strong>traps</strong>, and a patrol may be walking its round while they work.
+          The GM builds a <strong>chamber</strong> out of <strong>features</strong>: puzzles laid out on the floor and walls, doors and chests to pick, traps,
+          and whatever lies beyond. The party works them one at a time, with moves on the boards and ability checks (D&amp;D 5e, 2014 rules) that earn hints.
+          A <strong>doom clock</strong> (rising water, fog, a returning witch) counts down while they work.
         </p>
 
         <h2>Try it in five minutes (GM)</h2>
         <p>
-          On the <a href="#/">Locks</a> page, press <strong>Start tutorial</strong>. A practice door opens on the GM screen with step-by-step help: set up a
-          lockpicker, distract a patrol, pick a pin, read a note, work a dial, search for a trap, deal with a magical ward, draw the bolt and open the Player window.
+          On the <a href="#/">Chambers</a> page, press <strong>Start tutorial</strong> by <em>The Sunken Steps</em>. A small fen chamber opens on the GM screen with
+          step-by-step help: turn memory masks, earn a hint with a study check, cross the stepping stones, hold back the tide and answer the riddle door.
         </p>
-        <p>Then try a sample lock. Each one opens in the editor so you can change anything, then press <strong>Run ▶</strong>.</p>
+        <p>Then try a sample chamber. Each one opens in the editor so you can change anything, then press <strong>Run ▶</strong>.</p>
         <ul>
+          <li>
+            <strong>The Barrow of the Heron King</strong>: statues, memory tiles, bell pulls, a riddle door, a Glyph of Warding on the coffin and a secret goal.
+          </li>
+          <li>
+            <strong>The Lantern Causeway</strong>: mirrors and beams, channels and pressure plates, with the fen complications deck drawing every three rounds.
+          </li>
+          <li>
+            <strong>The Bog Witch's Stilt-House</strong>: scales, pour and fill, shape inlay and a sliding seal, with a planning phase before the witch comes home.
+          </li>
+          <li>
+            <strong>Demos</strong>: <em>The Drowned Shrine</em> and <em>The Alchemist's Vault</em> have every chamber puzzle at least once.
+          </li>
+        </ul>
+
+        <h2>Chamber puzzles</h2>
+        <p>
+          Chamber puzzles are shared boards the whole party works, move by move, on the GM screen or in the Player window. Each puzzle opens by solving it; set
+          it in the editor to need a check too, to open with either, or to give advantage on a check. A good study check gives a hint, never the whole answer.
+          What a wrong move costs is up to you: nothing but time, a failed attempt (traps guarding it fire), or a faster doom clock.
+        </p>
+        <ul>
+          <li><strong>Memory tiles</strong>: turn tiles two at a time and find every pair.</li>
+          <li><strong>Echo chimes</strong>: play back a tune that grows each time.</li>
+          <li><strong>Sliding mural</strong> and <strong>sliding tile seal</strong>: slide the panels back into a picture.</li>
+          <li><strong>Channels</strong>: turn stones so the water runs from source to basin, then open the sluice.</li>
+          <li><strong>Pressure plates</strong>: cross on the safe carvings only.</li>
+          <li><strong>Mirrors and beams</strong>: light every gem, and keep the beam off the oil.</li>
+          <li><strong>Bell pulls</strong>: each pull swings a bell and its neighbours; make them all ring.</li>
+          <li><strong>Scales</strong>, <strong>statues</strong>, <strong>shape inlay</strong> and <strong>pour and fill</strong>: weigh, turn, fit and measure.</li>
+          <li><strong>Riddles</strong> and the arcane and mechanical lock puzzles work on any feature too.</li>
+        </ul>
+
+        <h2>Locks and chests</h2>
+        <p>
+          Doors and chests use the full lockpicking rules: pins picked with thieves' tools, wards, traps, a patrol and noise. Switch the <strong>Rules</strong> on the
+          Chambers page to <em>locks and traps</em> for a lock on its own, or try a sample from <strong>Locks and chests</strong>:
+        </p>
+        <ul>
+          <li>
+            <strong>Tutorial: The Practice Door</strong>: a lockpicker, a patrol, a pin, a dial, a hidden trap, a ward and the bolt, with a coach.
+          </li>
           <li>
             <strong>The Watchhouse Postern</strong>: a patrol from the start, distractions, the noise meter, an alarm and a frozen lock.
           </li>
@@ -27,23 +68,23 @@ export function Help() {
             <strong>The Clockmaker's Cabinet</strong>: the mechanical puzzles (combination dial, warded keyway, lever tumblers) and a gnomish maker.
           </li>
           <li>
-            <strong>The Reliquary of Saint Aldra</strong>: an Arcane Lock and every arcane puzzle (runes, rings, a riddle, a sigil, elemental keys), wards (a Glyph of Warding, a Magic Mouth, an illusion) and a curse.
+            <strong>The Reliquary of Saint Aldra</strong>: an Arcane Lock and every arcane puzzle, wards and a curse.
           </li>
           <li>
             <strong>The Smuggler's Strongbox</strong>: every kind of trap, searching, passive Perception and an acid vial over the prize.
           </li>
           <li>
-            <strong>The Guild Entrance Exam</strong>: one lock at every DC from 5 to 30, for seeing what Dex, proficiency, expertise and Reliable Talent do.
+            <strong>The Guild Entrance Exam</strong>: one lock at every DC from 5 to 30.
           </li>
           <li>
-            <strong>Demo lock</strong>: the big showcase, with a bit of everything. <strong>Warded demo</strong>: a wizard's coffer of wards and techno-arcana. <strong>Demo heist</strong>: casing the place, complications, tells, the timing bar and puzzles that give an edge.
+            <strong>Demo lock</strong>, <strong>The Archmage's Coffer</strong> (wards and techno-arcana) and <strong>Demo heist</strong> (planning, complications, tells, the timing bar and edge puzzles).
           </li>
         </ul>
 
         <h2>At the table</h2>
         <ol>
           <li>
-            Press <strong>Run</strong> on a lock. The GM screen shows everything; dim parts with the crossed eye are hidden from players.
+            Press <strong>Run</strong> on a chamber. The GM screen shows everything; dim features with the crossed eye are hidden from players.
           </li>
           <li>
             Open <strong>Lockpickers</strong> and set each picker's Dex, proficiency bonus and thieves' tools (proficient or expertise). Pick checks then fill in
@@ -60,9 +101,9 @@ export function Help() {
             Press <strong>Next round</strong> to move round-based timers on. By default each attempt also takes a round.
           </li>
           <li>
-            Optional <strong>Table extras</strong> (in the lock's settings): a planning phase where the party cases the place for intel before
-            you press <strong>Start the attempt</strong>, a complications deck, a timing bar on picks, listening for tells, and puzzles that give
-            advantage. Minigames only ever give an edge; the d20 still decides.
+            Optional <strong>Table extras</strong> (in the chamber's settings): a planning phase where the party scouts for intel before
+            you press <strong>Start the attempt</strong>, a complications deck (chambers draw fen cards: rising water, rolling fog, a settling floor), a
+            timing bar on picks, listening for tells, and puzzles that give advantage. Minigames only ever give an edge; the d20 still decides.
           </li>
         </ol>
 

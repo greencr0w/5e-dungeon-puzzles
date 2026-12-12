@@ -1,5 +1,6 @@
 import type { View } from '../engine';
 import { TUTORIAL_PARTS as P } from './templates';
+import { CHAMBER_TUTORIAL_NAME, CHAMBER_TUTORIAL_PARTS } from './fen';
 
 /**
  * The tutorial's steps, matched by name to the parts of the "Tutorial: The
@@ -68,8 +69,55 @@ export const TUTORIAL_STEPS: TutorialStep[] = [
 ];
 
 /** The step to show: the first one not yet done, or further on if the GM skipped. */
-export function tutorialIndex(v: View, selected: string | null, skipped = 0): number {
+export function tutorialIndex(v: View, selected: string | null, skipped = 0, steps: TutorialStep[] = TUTORIAL_STEPS): number {
   // Skipped steps stay skipped: look for the first unfinished step from there on.
-  const auto = TUTORIAL_STEPS.findIndex((s, i) => i >= skipped && !s.done(v, selected));
-  return auto === -1 ? TUTORIAL_STEPS.length - 1 : auto;
+  const auto = steps.findIndex((s, i) => i >= skipped && !s.done(v, selected));
+  return auto === -1 ? steps.length - 1 : auto;
 }
+
+// ------------------------------------------------------------------ the chamber tutorial
+
+const C = CHAMBER_TUTORIAL_PARTS;
+const hints = (v: View, name: string) => byName(v, name)?.puzzle?.hints ?? 0;
+
+/** Steps for "Tutorial: The Sunken Steps", matched by name to its features (fen.ts). */
+export const CHAMBER_TUTORIAL_STEPS: TutorialStep[] = [
+  {
+    title: 'Step into the chamber',
+    body: `This is the GM screen. The Chamber tab shows every feature the party has found as a row of stones; the doom clock ("${C.tide}") is already counting at the top. Click "${C.tiles}" to lay its puzzle out.`,
+    done: (v, sel) => sel === byName(v, C.tiles)?.id || open(v, C.tiles),
+  },
+  {
+    title: 'Turn the masks',
+    body: 'Click two masks to turn them face up. A pair stays up; a miss turns back over. Anyone can make the moves: you for the table, or players in their own window. Find all four pairs.',
+    done: (v) => open(v, C.tiles),
+  },
+  {
+    title: 'Earn a hint with a check',
+    body: `Select "${C.stones}". Its puzzle opens only by solving it, but a good study check (Perception or Investigation) shows a safe stone. Roll under "Study" in the side panel: meet the DC for a hint, which shows on the board.`,
+    done: (v) => hints(v, C.stones) > 0 || open(v, C.stones),
+  },
+  {
+    title: 'Cross the stones',
+    body: `Step from the near bank to the far one on safe stones only. The clue says which carvings are safe. A wrong stone springs the "${C.snare}" and counts as a mistake; nothing worse in the tutorial.`,
+    done: (v) => open(v, C.stones),
+  },
+  {
+    title: 'Hold back the tide',
+    body: `"${C.tide}" moves on a round every check, and when you press "Next round". Open "Hold it back" by the doom clock and roll: success buys rounds, and each try is harder. In this chamber anyone can try, whatever else they are doing.`,
+    done: (v) => logged(v, 'doom-held', 'doom-worse', 'doom-unmoved') || open(v, C.door),
+  },
+  {
+    title: 'Answer the door',
+    body: `"${C.door}" needs the masks and the stones first. Select it, read the carving and type the answer. A study check spells out letters if you are stuck. Open it and the goal on the right ticks off: everyone sees the victory card.`,
+    done: (v) => !!v.complete,
+  },
+  {
+    title: 'Run it for players',
+    body: 'Press "Player window" in the toolbar: it shows players only what they have found, and they can work the boards from there. To play on separate devices, sign in and press "Play online". Then try a sample chamber from the library.',
+    done: () => false,
+  },
+];
+
+/** The coach's steps for a tutorial, by its name. */
+export const stepsFor = (encounterName: string): TutorialStep[] => (encounterName === CHAMBER_TUTORIAL_NAME ? CHAMBER_TUTORIAL_STEPS : TUTORIAL_STEPS);

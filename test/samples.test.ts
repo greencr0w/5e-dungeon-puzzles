@@ -2,14 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { applyAction, buildView, exportEncounter, importFile, puzzleProblems, startSession, validateGraph } from '../src/engine';
 import type { Action, CheckInput, Encounter, Session } from '../src/engine';
 import { dnd5eLocks as rs } from '../src/rulesets/dnd5e-locks';
+import { findRuleset } from '../src/rulesets';
 import { TEMPLATES, TUTORIAL_PARTS, buildTemplate } from '../src/app/templates';
-import { TUTORIAL_STEPS, tutorialIndex } from '../src/app/tutorial';
+import { CHAMBER_TUTORIAL_NAME, CHAMBER_TUTORIAL_PARTS, FEN_TEMPLATES } from '../src/app/fen';
+import { CHAMBER_TUTORIAL_STEPS, TUTORIAL_STEPS, stepsFor, tutorialIndex } from '../src/app/tutorial';
 
 const t = (n: number): CheckInput => ({ total: n, mode: 'normal', actor: 'h1' });
 const gm = { role: 'gm' as const };
 
 describe('sample locks', () => {
   it.each(TEMPLATES.map((tp) => [tp.id, tp] as const))('%s builds a valid lock', (_id, tp) => {
+    const rs = (tp.rulesetId && findRuleset(tp.rulesetId)) || findRuleset('dnd5e-locks')!;
     const enc = buildTemplate(rs, tp);
     expect(validateGraph(enc, rs)).toEqual([]);
     for (const n of enc.nodes) if (n.puzzle) expect(puzzleProblems(n.puzzle), n.name).toEqual([]);
@@ -31,8 +34,23 @@ describe('sample locks', () => {
     expect(a.nodes[1]!.id).not.toBe(b.nodes[1]!.id);
   });
 
-  it('only the tutorial is marked as one', () => {
-    expect(TEMPLATES.filter((tp) => tp.tutorial).map((tp) => tp.id)).toEqual(['tutorial']);
+  it('only the two tutorials are marked as one', () => {
+    expect(TEMPLATES.filter((tp) => tp.tutorial).map((tp) => tp.id)).toEqual(['fen-tutorial', 'tutorial']);
+  });
+
+  it('deals the same boards every time a fen sample is made', () => {
+    const drs = findRuleset('dnd5e-dungeon')!;
+    for (const tp of FEN_TEMPLATES) {
+      const a = buildTemplate(drs, tp);
+      const b = buildTemplate(drs, tp);
+      expect(a.nodes.map((n) => n.puzzle)).toEqual(b.nodes.map((n) => n.puzzle));
+    }
+  });
+
+  it('turns on the table extras a sample asks for', () => {
+    const drs = findRuleset('dnd5e-dungeon')!;
+    expect(buildTemplate(drs, TEMPLATES.find((tp) => tp.id === 'fen-causeway')!).complications).toEqual({ every: 3 });
+    expect(buildTemplate(drs, TEMPLATES.find((tp) => tp.id === 'fen-stilthouse')!).planning).toEqual({ rolls: 3, dc: 12 });
   });
 
   it('starts the watchhouse patrol walking', () => {
@@ -43,7 +61,7 @@ describe('sample locks', () => {
 });
 
 describe('tutorial', () => {
-  const enc: Encounter = buildTemplate(rs, TEMPLATES.find((tp) => tp.tutorial)!);
+  const enc: Encounter = buildTemplate(rs, TEMPLATES.find((tp) => tp.id === 'tutorial')!);
   const id = (name: string) => enc.nodes.find((n) => n.name === name)!.id;
 
   it('has every part the coach names', () => {
@@ -98,5 +116,52 @@ describe('tutorial', () => {
     let s = startSession(enc, rs);
     s = applyAction(enc, s, rs, { type: 'dispel', nodeId: id(TUTORIAL_PARTS.bolt), slot: 3 }, gm);
     expect(TUTORIAL_STEPS[6]!.done(buildView(enc, s, rs, { gm: true }), null)).toBe(true);
+  });
+});
+
+describe('chamber tutorial', () => {
+  const drs = findRuleset('dnd5e-dungeon')!;
+  const enc: Encounter = buildTemplate(drs, TEMPLATES.find((tp) => tp.id === 'fen-tutorial')!);
+  const id = (name: string) => enc.nodes.find((n) => n.name === name)!.id;
+  const C = CHAMBER_TUTORIAL_PARTS;
+
+  it('uses the chamber coach', () => {
+    expect(enc.name).toBe(CHAMBER_TUTORIAL_NAME);
+    expect(stepsFor(enc.name)).toBe(CHAMBER_TUTORIAL_STEPS);
+    expect(stepsFor('Tutorial: The Practice Door')).toBe(TUTORIAL_STEPS);
+    for (const name of Object.values(C)) expect(enc.nodes.some((n) => n.name === name), name).toBe(true);
+  });
+
+  it('advances one step at a time through a full run', () => {
+    let s: Session = startSession(enc, drs);
+    let selected: string | null = null;
+    const step = () => tutorialIndex(buildView(enc, s, drs, { gm: true }), selected, 0, CHAMBER_TUTORIAL_STEPS);
+    const act = (a: Action) => (s = applyAction(enc, s, drs, a, gm));
+
+    expect(s.trace).toBeTruthy();
+    expect(step()).toBe(0);
+    selected = id(C.tiles);
+    expect(step()).toBe(1);
+    // Turn the masks pair by pair, the way players would.
+    const faces = (enc.nodes.find((n) => n.name === C.tiles)!.puzzle!.board as { faces: number[] }).faces;
+    const done = new Set<number>();
+    for (let i = 0; i < faces.length; i++) {
+      if (done.has(i)) continue;
+      const j = faces.findIndex((f, k) => k !== i && f === faces[i]);
+      act({ type: 'puzzleMove', nodeId: id(C.tiles), move: { flip: i } });
+      act({ type: 'puzzleMove', nodeId: id(C.tiles), move: { flip: j } });
+      done.add(i).add(j);
+    }
+    expect(s.nodes[id(C.tiles)]?.unlocked).toBe(true);
+    expect(step()).toBe(2);
+    act({ type: 'hack', nodeId: id(C.stones), check: t(25) });
+    expect(step()).toBe(3);
+    act({ type: 'gmUnlock', nodeId: id(C.stones), unlocked: true });
+    expect(step()).toBe(4);
+    act({ type: 'distractPatrol', check: t(25) });
+    expect(step()).toBe(5);
+    act({ type: 'solvePuzzle', nodeId: id(C.door), answer: 'Heron' });
+    expect(s.complete).toBeTruthy();
+    expect(step()).toBe(CHAMBER_TUTORIAL_STEPS.length - 1);
   });
 });

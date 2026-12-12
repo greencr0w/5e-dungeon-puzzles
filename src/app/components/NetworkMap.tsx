@@ -171,7 +171,7 @@ function MapInner({ items, selectedId, onSelect, editable = false, onMove, onLin
       minZoom={0.2}
       proOptions={{ hideAttribution: false }}
     >
-      <Background variant={BackgroundVariant.Lines} gap={[160, 80]} lineWidth={1} color="#1d1712" />
+      <Background variant={BackgroundVariant.Lines} gap={[160, 80]} lineWidth={1} color="#151c13" />
       <Controls showInteractive={false} />
     </ReactFlow>
   );

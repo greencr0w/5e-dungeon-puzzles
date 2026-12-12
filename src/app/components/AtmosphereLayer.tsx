@@ -8,7 +8,7 @@ interface Active {
   key: number;
   kind: FxKind;
   strength: FxStrength;
-  motes: { left: number; delay: number; size: number; drift: number; dur: number }[];
+  motes: { left: number; top: number; delay: number; size: number; drift: number; dur: number }[];
 }
 
 /**
@@ -30,13 +30,14 @@ export function AtmosphereLayer({ level, ambient, sound, ambientSound }: { level
     const onFx = (e: Event) => {
       const { kind, strength, cue } = (e as CustomEvent<FxRequest>).detail;
       if (cue && soundRef.current) play(cue);
-      const n = kind === 'dust' ? 10 + strength * 8 : kind === 'acid' ? 6 + strength * 3 : 0;
+      const n = kind === 'dust' ? 10 + strength * 8 : kind === 'acid' ? 6 + strength * 3 : kind === 'wisp' ? strength : kind === 'fog' ? 3 + strength : 0;
       const motes = Array.from({ length: n }, () => ({
         left: Math.random() * 100,
+        top: 15 + Math.random() * 65,
         delay: Math.random() * 0.6,
-        size: 1 + Math.random() * (kind === 'acid' ? 60 : 2.5),
+        size: kind === 'wisp' ? 7 + Math.random() * 5 : kind === 'fog' ? 380 + Math.random() * 320 : 1 + Math.random() * (kind === 'acid' ? 60 : 2.5),
         drift: (Math.random() - 0.5) * 40,
-        dur: 1.2 + Math.random() * 1.2,
+        dur: kind === 'wisp' ? 5 + Math.random() * 1.5 : kind === 'fog' ? 4.5 + Math.random() * 1.2 : 1.2 + Math.random() * 1.2,
       }));
       setActive({ key: ++seq.current, kind, strength, motes });
       clearTimeout(timer);
@@ -100,6 +101,7 @@ export function AtmosphereLayer({ level, ambient, sound, ambientSound }: { level
           className="atmo__mote"
           style={{
             left: `${m.left}%`,
+            ...(active.kind === 'wisp' || active.kind === 'fog' ? { top: `${m.top}%` } : {}),
             width: `${m.size}px`,
             height: `${m.size}px`,
             animationDelay: `${m.delay}s`,

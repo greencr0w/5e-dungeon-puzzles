@@ -362,9 +362,9 @@ export function Console({
             <DeckPanel view={view} gm={gm} onDraw={() => act({ type: 'gmDrawComplication' })} />
             {view.curseDc !== undefined && !view.curseKnown && !view.root && (
               <details className="panel">
-                <summary>Study the lock (Insight, DC {view.curseDc})</summary>
+                <summary>{ruleset.terminology.network === 'chamber' ? 'Look for a curse' : 'Study the lock'} (Insight, DC {view.curseDc})</summary>
                 <p className="hint">Some locks are more than locks. Spot a mimic, a soul bound in the wards or a spiteful mechanism before it springs its surprise. Anyone may try, even someone only watching.</p>
-                <CheckForm ruleset={ruleset} title="Study the lock" check="Wisdom (Insight)" dc={view.curseDc} onSubmit={(c) => dispatch({ type: 'studyCurse', check: { ...c, actor: actorId } })} />
+                <CheckForm ruleset={ruleset} title={ruleset.terminology.network === 'chamber' ? 'Look for a curse' : 'Study the lock'} check="Wisdom (Insight)" dc={view.curseDc} onSubmit={(c) => dispatch({ type: 'studyCurse', check: { ...c, actor: actorId } })} />
               </details>
             )}
             {node ? (
