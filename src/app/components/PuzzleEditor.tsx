@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ELEMENTS, PUZZLE_KINDS, PUZZLE_MODES, puzzleProblems, randomPuzzle } from '../../engine';
-import type { Puzzle, PuzzleKind } from '../../engine';
+import { ELEMENTS, MURAL_PICTURES, PLATE_GLYPHS, PUZZLE_KINDS, PUZZLE_MODES, WRONG_COSTS, isBoardKind, puzzleProblems, randomBoard, randomPuzzle, wrongCost } from '../../engine';
+import type { BoardKind, BoardOptions, Puzzle, PuzzleKind } from '../../engine';
 import { RuneGlyph, answerText } from './PuzzlePanel';
 
 /** Editor for a part's puzzle: kind, how it combines with the check, the clue and the answer. */
@@ -8,13 +8,14 @@ export function PuzzleEditor({ puzzle, arcane = true, onChange }: { puzzle: Puzz
   if (!puzzle) {
     return (
       <label className="check" title="Players must solve a puzzle as well as (or instead of) making the check">
-        <input type="checkbox" checked={false} onChange={() => onChange(randomPuzzle(arcane ? 'runes' : 'levers'))} /> Add a puzzle
+        <input type="checkbox" checked={false} onChange={() => onChange(randomPuzzle(arcane ? 'runes' : 'memory', arcane ? 'and' : 'hints'))} /> Add a puzzle
       </label>
     );
   }
   const problems = puzzleProblems(puzzle);
   const set = (patch: Partial<Puzzle>) => onChange({ ...puzzle, ...patch });
-  const numbered = puzzle.kind !== 'riddle' && puzzle.kind !== 'elements';
+  const board = isBoardKind(puzzle.kind);
+  const numbered = !board && puzzle.kind !== 'riddle' && puzzle.kind !== 'elements';
   return (
     <fieldset className="puzzle-edit">
       <legend>
@@ -24,10 +25,17 @@ export function PuzzleEditor({ puzzle, arcane = true, onChange }: { puzzle: Puzz
       </legend>
       <label className="field">
         Kind
-        <select value={puzzle.kind} onChange={(e) => onChange(randomPuzzle(e.target.value as PuzzleKind, puzzle.mode))}>
-          {[true, false].map((magic) => (
-            <optgroup key={String(magic)} label={magic ? 'Arcane (cannot be forced)' : 'Mechanical'}>
-              {PUZZLE_KINDS.filter((k) => k.arcane === magic).map((k) => (
+        <select
+          value={puzzle.kind}
+          onChange={(e) => {
+            const kind = e.target.value as PuzzleKind;
+            // Chamber puzzles open by themselves; checks give hints. Lock puzzles keep the mode they had.
+            onChange(randomPuzzle(kind, isBoardKind(kind) ? 'hints' : puzzle.mode === 'hints' && board ? 'and' : puzzle.mode));
+          }}
+        >
+          {(['chamber', 'arcane', 'mechanical'] as const).map((group) => (
+            <optgroup key={group} label={group === 'chamber' ? 'Chamber puzzles (the party works a shared board)' : group === 'arcane' ? 'Arcane locks (cannot be forced)' : 'Mechanical locks'}>
+              {PUZZLE_KINDS.filter((k) => k.group === group).map((k) => (
                 <option key={k.id} value={k.id}>
                   {k.label}
                 </option>
@@ -52,10 +60,24 @@ export function PuzzleEditor({ puzzle, arcane = true, onChange }: { puzzle: Puzz
         {puzzle.kind === 'riddle' ? 'Riddle' : 'Clue or inscription'} <span className="hint">(players see this)</span>
         <textarea rows={3} value={puzzle.clue} onChange={(e) => set({ clue: e.target.value })} />
       </label>
+      {board && <BoardOptionsEditor puzzle={puzzle} onChange={onChange} />}
+      {board && (
+        <label className="field">
+          A wrong move costs
+          <select value={wrongCost(puzzle)} onChange={(e) => set({ onWrong: e.target.value as Puzzle['onWrong'] })}>
+            {WRONG_COSTS.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.label}
+              </option>
+            ))}
+          </select>
+          <span className="hint">{WRONG_COSTS.find((w) => w.id === wrongCost(puzzle))?.help} Hint check: {PUZZLE_KINDS.find((k) => k.id === puzzle.kind)?.hintCheck}.</span>
+        </label>
+      )}
       {numbered && <NumberList puzzle={puzzle} onChange={(sequence) => set({ sequence })} />}
       {puzzle.kind === 'riddle' && (
         <label className="field">
-          Answer
+          Answer <span className="hint">(several allowed, split by | ; hints spell out the first)</span>
           <input value={puzzle.answer ?? ''} autoComplete="off" onChange={(e) => set({ answer: e.target.value })} />
         </label>
       )}
@@ -81,7 +103,7 @@ export function PuzzleEditor({ puzzle, arcane = true, onChange }: { puzzle: Puzz
           </div>
         </div>
       )}
-      <p className="hint">Answer: {answerText(puzzle)}</p>
+      {!board && <p className="hint">Answer: {answerText(puzzle)}</p>}
       {numbered && (
         <button type="button" className="btn btn--small" onClick={() => onChange({ ...randomPuzzle(puzzle.kind, puzzle.mode), clue: puzzle.clue })}>
           New random answer
@@ -93,6 +115,116 @@ export function PuzzleEditor({ puzzle, arcane = true, onChange }: { puzzle: Puzz
         </p>
       ))}
     </fieldset>
+  );
+}
+
+/** Size and flavour of a chamber puzzle. Every change deals a fresh, solvable board. */
+function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: Puzzle): void }) {
+  const kind = puzzle.kind as BoardKind;
+  const b = (puzzle.board ?? {}) as unknown as Record<string, unknown>;
+  const deal = (o: BoardOptions, keep: Record<string, unknown> = {}) => {
+    const fresh = randomBoard(kind, Math.random, o);
+    onChange({ ...puzzle, ...(kind === 'plates' ? { clue: fresh.clue } : {}), board: { ...fresh.board, ...keep } as Puzzle['board'] });
+  };
+  const current: BoardOptions = {
+    cols: b.cols as number | undefined,
+    rows: b.rows as number | undefined,
+    size: b.size as number | undefined,
+    length: Array.isArray(b.sequence) ? b.sequence.length : undefined,
+    fluid: b.fluid as BoardOptions['fluid'],
+    layout: b.layout as BoardOptions['layout'],
+  };
+  const num = (label: string, key: keyof BoardOptions, min: number, max: number) => (
+    <label className="field field--inline">
+      {label}
+      <input type="number" min={min} max={max} value={Number(current[key] ?? min)} onChange={(e) => deal({ ...current, [key]: Math.max(min, Math.min(max, Math.trunc(Number(e.target.value)) || min)) })} />
+    </label>
+  );
+  return (
+    <div className="field">
+      <div className="btn-row">
+        {kind === 'memory' && (
+          <>
+            {num('Columns', 'cols', 2, 6)}
+            {num('Rows', 'rows', 2, 6)}
+          </>
+        )}
+        {kind === 'chimes' && num('Notes in the tune', 'length', 3, 9)}
+        {kind === 'mural' && (
+          <>
+            <label className="field field--inline">
+              Size
+              <select value={current.size ?? 3} onChange={(e) => deal({ ...current, size: Number(e.target.value) }, { picture: b.picture })}>
+                <option value={3}>3 x 3 (8 panels)</option>
+                <option value={4}>4 x 4 (15 panels)</option>
+              </select>
+            </label>
+            <label className="field field--inline">
+              Picture
+              <select value={Number(b.picture ?? 0)} onChange={(e) => onChange({ ...puzzle, board: { ...b, picture: Number(e.target.value) } as unknown as Puzzle['board'] })}>
+                {MURAL_PICTURES.map((m, i) => (
+                  <option key={m} value={i}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
+        {(kind === 'channels' || kind === 'plates' || kind === 'mirrors') && (
+          <>
+            {num('Columns', 'cols', 3, kind === 'channels' ? 7 : 8)}
+            {num('Rows', 'rows', 3, kind === 'channels' ? 7 : 8)}
+          </>
+        )}
+        {kind === 'channels' && (
+          <label className="field field--inline">
+            Flow
+            <select value={current.fluid ?? 'water'} onChange={(e) => deal({ ...current, fluid: e.target.value as BoardOptions['fluid'] })}>
+              <option value="water">Water</option>
+              <option value="lava">Lava</option>
+              <option value="light">Light</option>
+            </select>
+          </label>
+        )}
+        {kind === 'bells' && (
+          <label className="field field--inline">
+            Layout
+            <select value={current.layout ?? 'ring'} onChange={(e) => deal({ ...current, layout: e.target.value as BoardOptions['layout'] })}>
+              <option value="ring">Ring of bells (7)</option>
+              <option value="grid">Square of braziers (9)</option>
+            </select>
+          </label>
+        )}
+        {(kind === 'mural' || kind === 'bells') && (
+          <label className="field field--inline">
+            Move limit <span className="hint">(0 = none)</span>
+            <input
+              type="number"
+              min={0}
+              max={500}
+              value={Number(b.moveLimit ?? 0)}
+              onChange={(e) => onChange({ ...puzzle, board: { ...b, moveLimit: Math.max(0, Math.trunc(Number(e.target.value)) || 0) } as unknown as Puzzle['board'] })}
+            />
+          </label>
+        )}
+        {kind === 'channels' && (
+          <label className="check">
+            <input type="checkbox" checked={!!b.showFlow} onChange={(e) => onChange({ ...puzzle, board: { ...b, showFlow: e.target.checked } as unknown as Puzzle['board'] })} /> Show the flow
+            before the sluice opens (easier)
+          </label>
+        )}
+      </div>
+      {kind === 'plates' && Array.isArray(b.safe) && (
+        <p className="hint">
+          Safe glyphs: {(b.safe as number[]).map((g) => PLATE_GLYPHS[g]).join(' and ')}. Put them in the clue as a verse or a mural for the players to puzzle out.
+        </p>
+      )}
+      <button type="button" className="btn btn--small" onClick={() => deal(current, kind === 'mural' ? { picture: b.picture } : {})}>
+        Deal a new {kind === 'mural' ? 'shuffle' : 'layout'}
+      </button>
+      <span className="hint"> Every layout dealt is checked to be solvable.</span>
+    </div>
   );
 }
 

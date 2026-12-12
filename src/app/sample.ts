@@ -1,4 +1,5 @@
-import { addNode, createEncounter } from '../engine';
+import { addNode, createEncounter, randomBoard } from '../engine';
+import type { randomPuzzle } from '../engine';
 import type { Encounter, NetNode, Ruleset } from '../engine';
 
 type Spec = [key: string, type: NetNode['type'], parent: string, x: number, y: number, partial?: Partial<NetNode> & { guardKeys?: string[]; requiresKeys?: string[] }];
@@ -79,4 +80,109 @@ export function demoEncounter(ruleset: Ruleset): Encounter {
     },
   ];
   return { ...enc, objectives, loot: 'Three iron-bound chests: 640 gp in mixed coin, a ledger of debts owed by half the city council, and a signet ring of House Vahn.' };
+}
+
+/** A seeded random source so the demo chamber is the same every time. */
+function seeded(seed: number) {
+  let x = seed >>> 0 || 1;
+  return () => {
+    x ^= x << 13;
+    x ^= x >>> 17;
+    x ^= x << 5;
+    return ((x >>> 0) % 1_000_000) / 1_000_000;
+  };
+}
+
+/** A ready-made chamber with one of every chamber puzzle, a doom clock and a way on. */
+export function demoChamber(ruleset: Ruleset): Encounter {
+  const rnd = seeded(20261212);
+  let enc = createEncounter(ruleset, 'Demo: The Drowned Shrine');
+  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: 'Flooded Stair', position: { x: 600, y: 0 } })) };
+  const ids: Record<string, string> = { entry: enc.nodes[0]!.id };
+  const board = (kind: Parameters<typeof randomPuzzle>[0], o: Parameters<typeof randomBoard>[2] = {}) => randomBoard(kind as never, rnd, o).board;
+  const plates = randomBoard('plates', rnd, { cols: 5, rows: 6 });
+  const specs: Spec[] = [
+    ['tiles', 'directory', 'entry', 0, 160, {
+      name: 'Wall of Faces',
+      tier: 1,
+      content: 'Behind the last pair, a niche holds a silver key shaped like a fish.',
+      puzzle: { kind: 'memory', mode: 'hints', clue: 'Twelve stone tiles, each turned to the wall. The priests who drowned here carved a face on each, and every face has a twin.', board: board('memory', { cols: 4, rows: 3 }) },
+    }],
+    ['chimes', 'directory', 'entry', 240, 160, {
+      name: 'The Singing Priest',
+      tier: 2,
+      content: 'The statue lowers its hands. A drain gurgles open somewhere below.',
+      puzzle: { kind: 'chimes', mode: 'hints', clue: 'A bronze priest stands knee-deep in water, four chimes hung about him. He strikes a tune and waits. "Answer the hymn," reads the plinth, "and the waters will hear."', board: board('chimes', { length: 6 }) },
+    }],
+    ['mural', 'directory', 'entry', 480, 160, {
+      name: 'The Broken Mural',
+      tier: 1,
+      puzzle: { kind: 'mural', mode: 'hints', clue: 'The shrine\'s great mural was smashed and set back wrong, panel by sliding panel. Restore it.', board: { ...(board('mural', { size: 3 }) as object), picture: 2 } as never },
+    }],
+    ['channels', 'directory', 'entry', 720, 160, {
+      name: 'Channel Floor',
+      tier: 2,
+      content: 'The basin fills and the far grate lifts with a groan.',
+      puzzle: { kind: 'channels', mode: 'hints', clue: 'Water spills from a lion\'s mouth onto a floor of carved stones. A dry basin waits across the room, a sluice gate beside the spout.', board: board('channels', { cols: 5, rows: 4, fluid: 'water' }) },
+    }],
+    ['plates', 'directory', 'entry', 960, 160, {
+      name: 'The Glyph Floor',
+      tier: 2,
+      puzzle: { kind: 'plates', mode: 'hints', clue: plates.clue, board: plates.board },
+    }],
+    ['mirrors', 'directory', 'entry', 1200, 160, {
+      name: 'Hall of Mirrors',
+      tier: 3,
+      puzzle: { kind: 'mirrors', mode: 'hints', clue: 'A sunbeam slants through a crack in the dome. Bronze mirrors stand on pivots, three dull gems are set in the floor, and two jars of lamp oil stand where a careless priest left them.', board: board('mirrors', { cols: 6, rows: 5 }) },
+    }],
+    ['bells', 'directory', 'entry', 1440, 160, {
+      name: 'The Drowned Bells',
+      tier: 1,
+      puzzle: { kind: 'bells', mode: 'hints', clue: 'Seven ropes hang from the dark, each tied to a bell. Pull one and it swings with both its neighbours: a silent bell rings, a ringing one falls still. "When all seven sing, the door will wake."', board: board('bells', { layout: 'ring' }) },
+    }],
+    ['door', 'root', 'entry', 600, 400, {
+      name: 'The Shrine Door',
+      tier: 2,
+      requiresKeys: ['tiles', 'chimes', 'mural', 'channels', 'plates', 'mirrors', 'bells', 'riddle'],
+      puzzle: { kind: 'riddle', mode: 'hints', clue: 'Carved on the door: "I have a bed but never sleep, a mouth but never speak. I run but never walk. Say my name and enter."', answer: 'river | a river | the river' },
+    }],
+    ['riddle', 'directory', 'entry', 1680, 160, {
+      name: 'The Weeping Face',
+      tier: 1,
+      content: 'The stone face stops weeping. Its eyes slide aside to show two pearls.',
+      puzzle: { kind: 'riddle', mode: 'hints', clue: 'A stone face weeps into the flood. "The more I dry, the wetter I become. What am I?"', answer: 'towel | a towel' },
+    }],
+    ['reliquary', 'data', 'door', 600, 560, { name: 'Reliquary', tier: 2, content: 'A drowned saint\'s reliquary: a pearl rosary (250 gp), a silver censer (75 gp), and a +1 trident wrapped in oilcloth.' }],
+    ['water', 'trace', 'entry', 1440, 400, { name: 'Rising Water', tier: 2, variant: 'custom', content: 'The water closes over your heads. Everyone must start swimming (Athletics checks, see the rules for holding your breath), and nothing more can be solved until the water drops.' }],
+    ['darts', 'shockgrid', 'entry', 960, 400, { name: 'Dart Slits', tier: 2, guardKeys: ['plates'], trigger: 'fail' }],
+  ];
+  for (const [key, type, parent, x, y, partial = {}] of specs) {
+    const { guardKeys, requiresKeys, ...rest } = partial;
+    const r = addNode(enc, type, { ...rest, parentId: ids[parent], position: { x, y } });
+    enc = r.encounter;
+    ids[key] = r.node.id;
+  }
+  // Second pass: guards and requirements, now every id exists.
+  enc = {
+    ...enc,
+    nodes: enc.nodes.map((n) => {
+      const spec = specs.find(([k]) => ids[k] === n.id);
+      const p = spec?.[5];
+      return {
+        ...n,
+        guards: (p?.guardKeys ?? []).map((k) => ids[k]!),
+        ...(p?.requiresKeys ? { requires: p.requiresKeys.map((k) => ids[k]!) } : {}),
+      };
+    }),
+  };
+  const objectives: Encounter['objectives'] = [
+    {
+      id: 'goal-door',
+      kind: 'root',
+      label: 'Open the Shrine Door',
+      rewards: [{ kind: 'lore', title: 'The drowned priests', text: 'They flooded the shrine themselves, to keep something in the deep vault from getting out. The door you opened was the last seal.' }],
+    },
+    { id: 'goal-pearls', kind: 'open', nodeId: ids.riddle!, label: 'Stop the weeping face', hidden: true, rewards: [{ kind: 'loot', title: 'Two black pearls', text: '100 gp each, and cold as the deep.' }] },
+  ];
+  return { ...enc, objectives, settings: { ...enc.settings, traceRounds: 20 }, loot: 'The reliquary, and the stair down to the deep vault.' };
 }

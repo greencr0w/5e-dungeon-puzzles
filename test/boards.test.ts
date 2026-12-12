@@ -242,3 +242,14 @@ describe('GM tools', () => {
 
 // Keep updateNode referenced for editors that patch puzzles in place.
 void updateNode;
+
+describe('demo chamber', () => {
+  it('is a valid chamber with one of every chamber puzzle', async () => {
+    const { demoChamber } = await import('../src/app/sample');
+    const { validateGraph } = await import('../src/engine');
+    const enc = demoChamber(rs);
+    expect(validateGraph(enc, rs)).toEqual([]);
+    const kinds = new Set(enc.nodes.map((n) => n.puzzle?.kind).filter(Boolean));
+    for (const k of BOARD_KINDS) expect(kinds.has(k)).toBe(true);
+  });
+});

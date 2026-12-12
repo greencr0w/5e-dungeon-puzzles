@@ -1115,7 +1115,8 @@ export function forceOpen(enc: Encounter, session: Session, rs: Ruleset, nodeId:
   if (isCountermeasure(node.type) || node.type === 'threat') throw new Error('Traps and guardians cannot be forced');
   const block = attemptBlock(enc, session, nodeId, check.actor);
   if (block && block !== 'requires-open' && block !== 'puzzle') throw new Error(`Cannot force ${node.name}: ${block}`);
-  if (node.puzzle && isArcanePuzzle(node.puzzle) && node.puzzle.mode !== 'or' && !nodeState(session, nodeId).puzzleSolved) throw new Error(`Magic holds ${node.name}. Brute force will not open it.`);
+  if (node.puzzle && isArcanePuzzle(node.puzzle) && node.puzzle.mode !== 'or' && !nodeState(session, nodeId).puzzleSolved)
+    throw new Error(isChamberPuzzle(node.puzzle) ? `Brute force will not solve ${node.name}. Work the puzzle.` : `Magic holds ${node.name}. Brute force will not open it.`);
   const s = clone(session);
   const result = rs.resolveCheck(check, checkDc(enc, s, rs, node, check, forceDcAdjust(rs, enc)));
   if (result.success) {

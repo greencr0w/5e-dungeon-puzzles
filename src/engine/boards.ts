@@ -239,7 +239,7 @@ export type BoardView = MemoryView | ChimesView | MuralView | ChannelsView | Pla
 /** Memory faces: carved images, in pairs. */
 export const MEMORY_FACES = [
   'skull', 'crown', 'serpent', 'raven', 'moon', 'sun', 'sword', 'chalice', 'key', 'eye',
-  'tower', 'wolf', 'rose', 'flame', 'spider', 'owl', 'anchor', 'hand',
+  'castle', 'wolf', 'rose', 'flame', 'candle', 'owl', 'anchor', 'hand',
 ] as const;
 /** Plate glyphs. */
 export const PLATE_GLYPHS = ['sun', 'moon', 'star', 'skull', 'serpent', 'crown', 'eye', 'key'] as const;

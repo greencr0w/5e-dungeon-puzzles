@@ -3,7 +3,7 @@ import { createEncounter, exportLibrary } from '../../engine';
 import type { Encounter } from '../../engine';
 import { RULESETS, findRuleset } from '../../rulesets';
 import { go } from '../hooks';
-import { demoEncounter } from '../sample';
+import { demoChamber, demoEncounter } from '../sample';
 import { deleteRemote } from '../session-store';
 import { deleteEncounter, download, importEncounters, lastExport, markExported, saveEncounter } from '../storage';
 
@@ -58,7 +58,17 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
             </select>
           </label>
           <button className="btn btn--primary" onClick={create}>
-            New lock
+            New chamber
+          </button>
+          <button
+            className="btn"
+            onClick={() => {
+              const enc = demoChamber(findRuleset(rulesetId)!);
+              saveEncounter(enc);
+              go(`edit/${enc.id}`);
+            }}
+          >
+            Demo chamber
           </button>
           <button
             className="btn"
