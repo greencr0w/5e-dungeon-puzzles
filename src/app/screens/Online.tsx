@@ -165,7 +165,7 @@ export function Join() {
         <input name="code" placeholder="Room code" aria-label="Room code" autoCapitalize="characters" maxLength={6} required />
         <button className="btn btn--primary">Join</button>
       </form>
-      <p className="hint">You join as a spectator. The GM can make you a lockpicker.</p>
+      <p className="hint">You join as a spectator. The GM can make you an adventurer.</p>
     </Page>
   );
 }
@@ -528,10 +528,10 @@ function MemberRow({ m, hackers, onAssign }: { m: Member; hackers: { id: string;
         <option value="">Spectator</option>
         {hackers.map((h) => (
           <option key={h.id} value={h.id}>
-            Lockpicker: {h.name}
+            Adventurer: {h.name}
           </option>
         ))}
-        <option value="new">New lockpicker named {m.username}</option>
+        <option value="new">New adventurer named {m.username}</option>
       </select>
     </div>
   );

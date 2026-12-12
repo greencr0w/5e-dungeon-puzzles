@@ -4,7 +4,8 @@ import type { Rng } from './dice';
 import { getSetting, phrase } from './ruleset';
 import type { CheckResult, PhraseKey, Ruleset } from './ruleset';
 import { NODE_CATEGORY, isCountermeasure } from './types';
-import { checkAnswer, isArcanePuzzle, maxHints } from './puzzle';
+import { PUZZLE_KINDS, checkAnswer, isArcanePuzzle, isChamberPuzzle, maxHints, wrongCost } from './puzzle';
+import { applyMove, initialBoard, MEMORY_FACES } from './boards';
 import type {
   CheckInput,
   ConnectionType,
@@ -1114,7 +1115,8 @@ export function forceOpen(enc: Encounter, session: Session, rs: Ruleset, nodeId:
   if (isCountermeasure(node.type) || node.type === 'threat') throw new Error('Traps and guardians cannot be forced');
   const block = attemptBlock(enc, session, nodeId, check.actor);
   if (block && block !== 'requires-open' && block !== 'puzzle') throw new Error(`Cannot force ${node.name}: ${block}`);
-  if (node.puzzle && isArcanePuzzle(node.puzzle) && node.puzzle.mode !== 'or' && !nodeState(session, nodeId).puzzleSolved) throw new Error(`Magic holds ${node.name}. Brute force will not open it.`);
+  if (node.puzzle && isArcanePuzzle(node.puzzle) && node.puzzle.mode !== 'or' && !nodeState(session, nodeId).puzzleSolved)
+    throw new Error(isChamberPuzzle(node.puzzle) ? `Brute force will not solve ${node.name}. Work the puzzle.` : `Magic holds ${node.name}. Brute force will not open it.`);
   const s = clone(session);
   const result = rs.resolveCheck(check, checkDc(enc, s, rs, node, check, forceDcAdjust(rs, enc)));
   if (result.success) {
@@ -1368,6 +1370,17 @@ const PUZZLE_NAMES: Record<string, string> = {
   dial: 'dial',
   wards: 'wards',
   levers: 'levers',
+  memory: 'tiles',
+  chimes: 'chimes',
+  mural: 'mural',
+  channels: 'channels',
+  plates: 'plates',
+  mirrors: 'mirrors',
+  bells: 'bells',
+  scales: 'scales',
+  statues: 'statues',
+  inlay: 'inlay',
+  pour: 'urns',
 };
 
 /** What a wrong answer looks and sounds like, per puzzle kind. */
@@ -1407,14 +1420,15 @@ export function puzzleHack(enc: Encounter, session: Session, rs: Ruleset, nodeId
   } else {
     ns.hints = Math.min(maxHints(p), (ns.hints ?? 0) + 1);
     const done = ns.hints >= maxHints(p);
+    const hintText = PUZZLE_KINDS.find((k) => k.id === p.kind)?.hintText;
     pushLog(
       s,
       'success',
       isArcanePuzzle(p) ? 'puzzle-hint' : `${p.kind}-hint`,
-      `${HINT_TEXT[p.kind] ?? `Study of ${node.name} reveals part of the ${what}`} (${ns.hints} of ${maxHints(p)}).${done ? ' That is all study can tell you.' : ''} ${result.total} vs DC ${result.dc}.`,
+      `${hintText ?? HINT_TEXT[p.kind] ?? `Study of ${node.name} reveals part of the ${what}`} (${ns.hints} of ${maxHints(p)}).${done ? ' That is all study can tell you.' : ''} ${result.total} vs DC ${result.dc}.`,
       { nodeId },
     );
-    s.log.at(-1)!.publicText = `${HINT_TEXT[p.kind] ?? `Study of ${node.name} reveals part of the ${what}`}.`;
+    s.log.at(-1)!.publicText = `${hintText ?? HINT_TEXT[p.kind] ?? `Study of ${node.name} reveals part of the ${what}`}.`;
   }
   return { session: s, result };
 }
@@ -1424,6 +1438,7 @@ export function solvePuzzle(enc: Encounter, session: Session, rs: Ruleset, nodeI
   const node = getNode(enc, nodeId);
   const p = node?.puzzle;
   if (!node || !p) throw new Error('That part has no puzzle');
+  if (isChamberPuzzle(p)) throw new Error('Work this puzzle piece by piece');
   const ns0 = nodeState(session, nodeId);
   if (ns0.puzzleSolved || ns0.unlocked) throw new Error('Already solved');
   const block = attemptBlock(enc, session, nodeId, actor);
@@ -1478,6 +1493,93 @@ export function solvePuzzle(enc: Encounter, session: Session, rs: Ruleset, nodeI
   addNoise(enc, s, rs, p.kind === 'sigil' ? 2 : 1, who?.id, opts);
   return s;
 }
+
+// ---------------------------------------------------------------- chamber puzzles
+
+/** A chamber puzzle is solved: it opens the part unless the check is still needed. */
+function chamberSolved(enc: Encounter, s: Session, rs: Ruleset, node: NetNode) {
+  const ns = st(s, node);
+  ns.puzzleSolved = true;
+  const opens = node.puzzle!.mode !== 'and' || ns.checkPassed;
+  pushLog(s, 'success', 'puzzle-solved', opens ? `${node.name} is solved and opens.` : `${node.name} is solved. One more check and it opens.`, { nodeId: node.id });
+  if (opens) logDiscovered(s, rs, onUnlock(enc, s, rs, node));
+}
+
+/** The doom clock runs faster: one round lost (if it is running). */
+export function doomTick(enc: Encounter, s: Session, rs: Ruleset, rounds: number, opts: Opts) {
+  const c = s.trace;
+  if (!c || rounds <= 0) return;
+  const node = getNode(enc, c.nodeId)!;
+  shiftCountdown(rs, enc, c, -rounds);
+  const now = opts.now ?? Date.now();
+  pushLog(s, 'warning', 'doom-tick', `${node.name} quickens. ${remainingText(c, now)} left.`, { nodeId: node.id });
+  if (countdownLeft(c, now) <= 0) traceFinal(enc, s, rs, opts);
+}
+
+/** What a wrong move on a chamber puzzle costs. */
+function chamberWrong(enc: Encounter, s: Session, rs: Ruleset, node: NetNode, actor: string | undefined, opts: Opts) {
+  const p = node.puzzle!;
+  const ns = st(s, node);
+  ns.puzzleTries = (ns.puzzleTries ?? 0) + 1;
+  const cost = wrongCost(p);
+  if (cost === 'clock') doomTick(enc, s, rs, 1, opts);
+  if (cost !== 'failure') return;
+  const who = hackerFor(s, actor);
+  recordFailure(s, who?.id);
+  const traps = s.root ? [] : trapsGuarding(enc, s, node.id).filter((t) => ['fail', 'fail5'].includes(triggerOf(rs, t)));
+  for (const trap of traps) fireTrap(enc, s, rs, trap, who?.id, opts);
+  if (!traps.length && ['plates', 'mirrors', 'scales', 'pour'].includes(p.kind) && rs.trapDamage) {
+    const d = rs.trapDamage(node.tier, enc);
+    const what =
+      p.kind === 'plates'
+        ? `Darts hiss from the walls at ${who?.name ?? 'whoever stepped there'}`
+        : p.kind === 'mirrors'
+          ? 'Burning oil spatters the nearest of you'
+          : p.kind === 'scales'
+            ? 'The floor drops away under whoever stands by the scale'
+            : 'The altar spits back what it was given';
+    pushLog(s, 'failure', 'chamber-trap', `${what}: DC ${d.saveDc} Dexterity save or ${d.count}d${d.die} damage, half on a success.`, { nodeId: node.id });
+  }
+  if (s.failures === enc.failureThreshold) {
+    pushLog(s, 'warning', 'failure-threshold', rs.messages.failureThreshold(s.failures, enc.failureThreshold));
+    for (const trap of enc.nodes.filter((t) => isCountermeasure(t.type) && isLive(s, t) && triggerOf(rs, t) === 'threshold')) fireTrap(enc, s, rs, trap, who?.id, opts);
+  }
+}
+
+/** One move on a chamber puzzle's shared board (flip a tile, turn a stone, step on a plate...). */
+export function puzzleMove(enc: Encounter, session: Session, rs: Ruleset, nodeId: string, move: unknown, actor?: string, opts: Opts = {}): Session {
+  const node = getNode(enc, nodeId);
+  const p = node?.puzzle;
+  if (!node || !p || !isChamberPuzzle(p)) throw new Error('That part has no chamber puzzle');
+  const ns0 = nodeState(session, nodeId);
+  if (ns0.puzzleSolved || ns0.unlocked) throw new Error('Already solved');
+  const block = attemptBlock(enc, session, nodeId, actor);
+  if (block && block !== 'puzzle') throw new Error(`Cannot work ${node.name}: ${block}`);
+  const res = applyMove(p, ns0.board, move, ns0.hints ?? 0);
+  const s = clone(session);
+  const ns = st(s, node);
+  ns.board = res.state;
+  const who = hackerFor(s, actor);
+  if (res.text) pushLog(s, res.wrong ? 'failure' : 'info', res.event ?? 'board-move', who && Object.keys(s.hackers).length > 1 ? `${who.name}: ${res.text}` : res.text, { nodeId });
+  if (res.wrong) chamberWrong(enc, s, rs, node, who?.id, opts);
+  if (res.solved) chamberSolved(enc, s, rs, node);
+  return s;
+}
+
+/** GM: put a chamber puzzle's board back as it was designed. */
+export function gmResetBoard(enc: Encounter, session: Session, nodeId: string): Session {
+  const node = getNode(enc, nodeId);
+  if (!node?.puzzle || !isChamberPuzzle(node.puzzle)) throw new Error('That part has no chamber puzzle');
+  const s = clone(session);
+  const ns = st(s, node);
+  ns.board = initialBoard(node.puzzle);
+  ns.puzzleSolved = false;
+  pushLog(s, 'gm', 'board-reset', `${node.name} grinds back to how it began.`, { nodeId });
+  return s;
+}
+
+/** GM: describe a memory tile for the log, used by tests and the GM view. */
+export const memoryFaceName = (f: number) => MEMORY_FACES[f] ?? '?';
 
 const WHISPERS = [
   'You are not the first hand to touch me. The others are still here.',
@@ -1622,6 +1724,8 @@ export type DistractBlock = 'no-patrol' | 'busy' | 'too-soon';
  */
 export function distractBlock(enc: Encounter, session: Session, rs: Ruleset, actor?: string): DistractBlock | null {
   if (!session.trace || !patrolRules(rs)) return 'no-patrol';
+  // Dungeon chambers: anyone may hold back the doom clock at any time.
+  if (doomRules(rs)) return null;
   const started = (session.pickers ?? []).length > 0;
   if (!started) return null;
   if (actor && session.pickers!.includes(actor)) return 'busy';
@@ -1652,7 +1756,24 @@ export function distractPatrol(
   const t = s.trace!;
   const name = (actor ? s.hackers[actor]!.name : who.name?.trim()) || 'Someone';
   const result = rs.resolveCheck(check, distractDc(enc, session, rs, check)!);
-  if (result.success) {
+  const doom = doomRules(rs);
+  if (doom) {
+    let text: string;
+    if (result.success) {
+      s.distractions = (s.distractions ?? 0) + 1;
+      shiftCountdown(rs, enc, t, distractRounds(rs, enc));
+      text = `HELD BACK: ${name} holds back ${node.name}. ${remainingText(t, now)} left; it will be harder next time.`;
+      pushLog(s, 'success', 'doom-held', `${text} ${result.total} vs DC ${result.dc}; next time DC ${result.dc + 1}.`, { nodeId: node.id });
+    } else if (result.margin <= -5) {
+      shiftCountdown(rs, enc, t, -1);
+      text = `${name} makes it worse: ${node.name} quickens. ${remainingText(t, now)} left.`;
+      pushLog(s, 'failure', 'doom-worse', `${text} ${result.total} vs DC ${result.dc}.`, { nodeId: node.id });
+    } else {
+      text = `${name} cannot slow ${node.name}. ${remainingText(t, now)} left.`;
+      pushLog(s, 'info', 'doom-unmoved', `${text} ${result.total} vs DC ${result.dc}.`, { nodeId: node.id });
+    }
+    s.log.at(-1)!.publicText = text;
+  } else if (result.success) {
     s.distractions = (s.distractions ?? 0) + 1;
     shiftCountdown(rs, enc, t, distractRounds(rs, enc));
     const text = `DISTRACTED: ${name} draws ${node.name} away. ${remainingText(t, now)} until they are back, and they are growing suspicious.`;
@@ -1670,6 +1791,11 @@ export function distractPatrol(
   }
   if (countdownLeft(t, now) <= 0) traceFinal(enc, s, rs, opts);
   return { session: s, result };
+}
+
+/** True for dungeon chamber rulesets: the patrol is a doom clock anyone can hold back. */
+export function doomRules(rs: Ruleset): boolean {
+  return rs.settings.some((d) => d.key === 'doomAnyone');
 }
 
 /** True for lock rulesets (they have a noise meter); the hacking fixture keeps hacking behaviour. */

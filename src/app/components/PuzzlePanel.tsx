@@ -3,6 +3,7 @@ import { DIAL_NUMBERS, ELEMENTS, LEVER_HEIGHTS, PUZZLE_KINDS, PUZZLE_MODES, RING
 import type { Puzzle, PuzzleView } from '../../engine';
 import { ELEMENT_COLOR, RUNES, RUNE_NAMES } from '../runes';
 import { play } from '../sound';
+import { BoardPanel, boardAnswerText } from './BoardPuzzles';
 
 /**
  * The puzzle on an Arcane Lock (or any part with one), as something to touch:
@@ -16,6 +17,7 @@ export function PuzzlePanel({
   canAct,
   sound,
   onSolve,
+  onMove,
 }: {
   puzzle: PuzzleView;
   /** GM only: the full puzzle. */
@@ -23,6 +25,8 @@ export function PuzzlePanel({
   canAct: boolean;
   sound: boolean;
   onSolve(answer: unknown): void;
+  /** Chamber puzzles: one move on the shared board. */
+  onMove?(move: unknown): void;
 }) {
   const kind = PUZZLE_KINDS.find((k) => k.id === puzzle.kind);
   const mode = PUZZLE_MODES.find((m) => m.id === puzzle.mode);
@@ -38,8 +42,9 @@ export function PuzzlePanel({
         {puzzle.mode === 'and' && (puzzle.checkPassed ? ' The mechanism is beaten; now the puzzle.' : '')}
         {puzzle.mode === 'hints' && kind && ` Study with ${kind.hintCheck}.`}
         {puzzle.mode === 'hints' && puzzle.maxHints > 0 && ` Hints: ${puzzle.hints} of ${puzzle.maxHints}.`}
-        {puzzle.tries > 0 && ` Wrong answers: ${puzzle.tries}.`}
+        {puzzle.tries > 0 && ` ${puzzle.board ? 'Mistakes' : 'Wrong answers'}: ${puzzle.tries}.`}
       </p>
+      {puzzle.board && <BoardPanel b={puzzle.board} answer={answer} canAct={canAct} sound={sound} tap={tap} onMove={onMove ?? (() => {})} />}
       {puzzle.kind === 'runes' && <Runes p={puzzle} canAct={canAct} tap={tap} onSolve={onSolve} />}
       {puzzle.kind === 'rings' && <Rings p={puzzle} canAct={canAct} tap={tap} onSolve={onSolve} />}
       {puzzle.kind === 'sigil' && <Sigil p={puzzle} canAct={canAct} tap={tap} onSolve={onSolve} />}
@@ -64,13 +69,15 @@ export function answerText(p: Puzzle): string {
     case 'elements':
       return (p.sockets ?? []).join(', ');
     case 'riddle':
-      return `"${p.answer ?? ''}"`;
+      return (p.answer ?? '').split('|').map((a) => `"${a.trim()}"`).join(' or ');
     case 'dial':
       return (p.sequence ?? []).join(' – ');
     case 'wards':
       return (p.sequence ?? []).map((n, i) => `place ${i + 1}: ${n} (${DEPTH_NAMES[n] ?? "?"})`).join(', ');
     case 'levers':
       return (p.sequence ?? []).map((n, i) => `lever ${i + 1}: ${n}`).join(', ');
+    default:
+      return boardAnswerText(p);
   }
 }
 

@@ -1,16 +1,16 @@
-# 5e Lockpicking Sim on a plain-http test server, published on a host port.
+# 5e Dungeon Puzzles on a plain-http test server, published on a host port.
 # In Komodo: Stacks > New Stack > mode "UI Defined", paste this file, Save, then Deploy.
 # Plain `docker compose up -d` in a folder with this file works too.
 #
-# Open http://<server address>:8081 afterwards. To use another port, change
-# only the number on the LEFT of the colon (8081); the app listens on 8080 inside.
+# Open http://<server address>:8082 afterwards. To use another port, change
+# only the number on the LEFT of the colon (8082); the app listens on 8080 inside.
 services:
-  lockpick:
-    image: ghcr.io/greencr0w/5e-lockpicking-sim:latest
-    container_name: lockpick
+  dungeon:
+    image: ghcr.io/greencr0w/5e-dungeon-puzzles:latest
+    container_name: dungeon
     restart: unless-stopped
     ports:
-      - "8081:8080"
+      - "8082:8080"
     environment:
       # Plain http only. Without this, sign-in won't stick. Remove it (or set
       # true) once the site is served over https.
@@ -22,9 +22,9 @@ services:
       GM_PASSWORD: ${GM_PASSWORD:-}
       GM_PASSWORD_HASH: ${GM_PASSWORD_HASH:-}
     volumes:
-      # Accounts, saved locks, rooms and nightly backups live here and survive
+      # Accounts, saved chambers, rooms and nightly backups live here and survive
       # redeploys and image updates.
-      - lockpick-data:/data
+      - dungeon-data:/data
 
 volumes:
-  lockpick-data:
+  dungeon-data:

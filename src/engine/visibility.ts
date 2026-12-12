@@ -1,5 +1,5 @@
 import { getNode } from './encounter';
-import { objectiveDone, objectiveLabel, attemptBlock, canRootOpen, canSearch, daemonActive, distractAfter, distractDc, distractRounds, guardedIds, lockRules, partsOpen, patrolRules, lockCondition, lockCurse, lockMaker, needsTreatment, noiseLimit, nodeState, pickBreakageOn } from './session';
+import { objectiveDone, objectiveLabel, attemptBlock, canRootOpen, canSearch, daemonActive, distractAfter, distractDc, doomRules, distractRounds, guardedIds, lockRules, partsOpen, patrolRules, lockCondition, lockCurse, lockMaker, needsTreatment, noiseLimit, nodeState, pickBreakageOn } from './session';
 import { puzzleView } from './puzzle';
 import type { PuzzleView } from './puzzle';
 import { getSetting } from './ruleset';
@@ -136,6 +136,8 @@ export interface PatrolView {
   partsOpen: number;
   /** Others can distract once more than this many parts are open. */
   after: number;
+  /** Dungeon chambers: a doom clock anyone may hold back at any time. */
+  doom?: boolean;
 }
 
 /** Kept for stage 1 callers. */
@@ -278,6 +280,7 @@ export function buildView(enc: Encounter, session: Session, ruleset: Ruleset, op
             pickers: [...(session.pickers ?? [])],
             partsOpen: partsOpen(enc, session),
             after: distractAfter(ruleset, enc),
+            ...(doomRules(ruleset) ? { doom: true } : {}),
           },
         }
       : {}),

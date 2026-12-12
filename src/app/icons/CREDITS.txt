@@ -53,3 +53,28 @@ trap/feedback.svg             sewing-needle *
 trap/lockout.svg              cog-lock *
 trap/shockgrid.svg            spinning-blades *
 trap/wipe.svg                 acid *
+
+face/skull.svg                 lorc/skull-crossed-bones (by Lorc)
+face/crown.svg                 lorc/crown (by Lorc)
+face/serpent.svg               lorc/snake (by Lorc)
+face/raven.svg                 lorc/raven (by Lorc)
+face/moon.svg                  lorc/moon (by Lorc)
+face/sun.svg                   lorc/sun (by Lorc)
+face/sword.svg                 lorc/broadsword (by Lorc)
+face/chalice.svg               lorc/chalice-drops (by Lorc)
+face/key.svg                   lorc/key (by Lorc)
+face/eye.svg                   lorc/eyeball (by Lorc)
+face/castle.svg                lorc/castle (by Lorc)
+face/wolf.svg                  lorc/wolf-head (by Lorc)
+face/rose.svg                  lorc/rose (by Lorc)
+face/flame.svg                 lorc/fluffy-flame (by Lorc)
+face/candle.svg                lorc/candle-holder (by Lorc)
+face/owl.svg                   lorc/owl (by Lorc)
+face/anchor.svg                lorc/anchor (by Lorc)
+face/hand.svg                  lorc/hand (by Lorc)
+face/star.svg                  lorc/star-swirl (by Lorc)
+face/bell.svg                  lorc/ringing-bell (by Lorc)
+face/gem.svg                   lorc/emerald (by Lorc)
+face/amphora.svg               delapouite/amphora (by Delapouite)
+face/sunbeams.svg              lorc/sunbeams (by Lorc)
+face/drop.svg                  lorc/drop (by Lorc)

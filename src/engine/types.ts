@@ -155,7 +155,15 @@ export interface Objective {
   rewards?: Reward[];
 }
 
-export type PuzzleKind = 'runes' | 'rings' | 'riddle' | 'sigil' | 'elements' | 'dial' | 'wards' | 'levers';
+/** Chamber puzzles: shared boards the party works piece by piece (see boards.ts). */
+export type BoardKind = 'memory' | 'chimes' | 'mural' | 'channels' | 'plates' | 'mirrors' | 'bells' | 'scales' | 'statues' | 'inlay' | 'pour';
+export type PuzzleKind = 'runes' | 'rings' | 'riddle' | 'sigil' | 'elements' | 'dial' | 'wards' | 'levers' | BoardKind;
+/**
+ * What a wrong move costs on a chamber puzzle. none: nothing but time.
+ * failure: a failed attempt (traps guarding it fire, the failure count rises).
+ * clock: the doom clock runs a round faster.
+ */
+export type WrongCost = 'none' | 'failure' | 'clock';
 /**
  * and: the check and the puzzle are both needed.
  * or: either one opens it.
@@ -173,10 +181,14 @@ export interface Puzzle {
    * dial: combination numbers 0-39; wards: notch depth 0-3 at each place along the key bit; levers: lift height 1-5 per lever.
    */
   sequence?: number[];
-  /** riddle: the answer (case, spaces and "the/a/an" are ignored). */
+  /** riddle: the answer (case, spaces and "the/a/an" are ignored). Several answers can be given, split by |. */
   answer?: string;
   /** elements: the element each socket takes, in order. */
   sockets?: string[];
+  /** Chamber puzzles: the board as designed, solution included. GM only. */
+  board?: import('./boards').BoardSpec;
+  /** Chamber puzzles: what a wrong move costs. Missing = the kind's default. */
+  onWrong?: WrongCost;
 }
 
 export interface RulesetRef {
@@ -247,6 +259,8 @@ export interface NodeState {
   hints?: number;
   /** Lock games: wrong answers given. */
   puzzleTries?: number;
+  /** Chamber puzzles: the board as it stands. May hold secrets (face-down tiles); players only get boardView. */
+  board?: import('./boards').BoardState;
 }
 
 export type ConnectionType = 'basic' | 'shallow' | 'deep';

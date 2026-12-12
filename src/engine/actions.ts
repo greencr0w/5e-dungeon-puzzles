@@ -25,6 +25,8 @@ export type Action =
   | { type: 'knock'; nodeId: string }
   | { type: 'dispel'; nodeId: string }
   | { type: 'solvePuzzle'; nodeId: string; answer: unknown }
+  /** Chamber puzzles: one move on the shared board. Every player may move at any time. */
+  | { type: 'puzzleMove'; nodeId: string; move: unknown }
   | { type: 'treatLock' }
   | { type: 'lockoutBypass'; check: CheckInput }
   | { type: 'traceFight'; check: CheckInput }
@@ -43,6 +45,7 @@ export type Action =
   | { type: 'gmClearLockout' }
   | { type: 'gmQuiet' }
   | { type: 'gmObjective'; objectiveId: string; done: boolean }
+  | { type: 'gmResetBoard'; nodeId: string }
   | { type: 'pause'; which: 'trace' | 'purge'; paused: boolean }
   | { type: 'gmStopTrace' }
   | { type: 'gmExecutePurge' }
@@ -72,6 +75,7 @@ export const HACKER_ACTIONS = new Set<Action['type']>([
   'knock',
   'dispel',
   'solvePuzzle',
+  'puzzleMove',
   'treatLock',
   'lockoutBypass',
   'traceFight',
@@ -133,7 +137,7 @@ function applyOne(enc: Encounter, session: Session, rs: Ruleset, action: Action,
   if (!allowed(ctx.role, action)) throw new ActionError(ctx.role === 'spectator' ? 'Spectators can only watch' : 'Only the GM can do that');
   if (ctx.role === 'hacker' && (!ctx.actor || !session.hackers[ctx.actor])) throw new ActionError('You are not a hacker in this session');
   // Picking, forcing or working a puzzle means this lockpicker has started on the lock.
-  if (action.type === 'hack' || action.type === 'force' || action.type === 'solvePuzzle') {
+  if (action.type === 'hack' || action.type === 'force' || action.type === 'solvePuzzle' || action.type === 'puzzleMove') {
     const who = ctx.role === 'gm' ? ((action as { check?: CheckInput }).check?.actor ?? ctx.actor) : ctx.actor;
     const next = applyOneInner(enc, session, rs, action, ctx);
     return S.markPicker(next, who);
@@ -158,6 +162,10 @@ function applyOneInner(enc: Encounter, session: Session, rs: Ruleset, action: Ac
     }
     case 'solvePuzzle':
       return S.spendTime(enc, S.solvePuzzle(enc, session, rs, String(action.nodeId), action.answer, actor, o), rs, o);
+    case 'puzzleMove':
+      return S.puzzleMove(enc, session, rs, String(action.nodeId), action.move, actor, o);
+    case 'gmResetBoard':
+      return S.gmResetBoard(enc, session, String(action.nodeId));
     case 'treatLock':
       return S.treatLock(enc, session, rs, o);
     case 'searchTraps':

@@ -1,13 +1,14 @@
 /**
- * Display names for part types. The engine keeps the hacking sim's type ids
+ * Display names for part types. A dungeon chamber: features (puzzles, or a lock's
+ * pins), sealed doors, the way on, treasure, traps and a doom clock. The engine keeps the hacking sim's type ids
  * (directory, firewall, root...) so fixes port across; players and GMs only see these.
  */
 export const TYPE_LABEL: Record<string, string> = {
-  entry: 'Lock face',
-  directory: 'Pin',
-  data: 'Contents',
-  firewall: 'Ward',
-  root: 'Bolt',
+  entry: 'Chamber entrance',
+  directory: 'Feature',
+  data: 'Treasure',
+  firewall: 'Sealed door',
+  root: 'The way on',
   control: 'Mechanism',
   security: 'Arcane Lock',
   threat: 'Guardian',
@@ -18,16 +19,16 @@ export const TYPE_LABEL: Record<string, string> = {
   lockout: 'Jamming plate',
   wipe: 'Acid vial',
   'fake-shell': 'False set',
-  trace: 'Patrol',
+  trace: 'Doom clock',
   reveal: 'Inspect',
-  diagnose: 'Feel the pins',
+  diagnose: 'Study the chamber',
   search: 'Detect Magic',
 };
 
 /** Part categories for the editor's type picker. */
 export const CATEGORY_LABEL: Record<string, string> = {
-  network: 'Lock parts',
-  module: 'Behind the lock',
+  network: 'Chamber features',
+  module: 'Behind them',
   countermeasure: 'Traps',
   special: 'Aids',
 };

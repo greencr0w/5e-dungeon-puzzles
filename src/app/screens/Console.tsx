@@ -7,6 +7,7 @@ import { CheckForm, SecretRolls } from '../components/HackPanel';
 import { NetworkMap } from '../components/NetworkMap';
 import type { MapItem } from '../components/NetworkMap';
 import { LockFace } from '../components/LockFace';
+import { ChamberStage } from '../components/ChamberStage';
 import { PuzzlePanel } from '../components/PuzzlePanel';
 import { TerminalLog } from '../components/TerminalLog';
 import type { Controller } from '../controller';
@@ -84,14 +85,14 @@ export function Console({
 }) {
   const { view, gm, dispatch } = ctl;
   const [selected, setSelected] = useState<string | null>(null);
-  const [face, setFace] = useState(!gm);
+  const [stageTab, setStageTab] = useState<'chamber' | 'face' | 'map'>('chamber');
   // Players start with the first pin they can work already selected, so the pick form is right there.
   const autoPicked = useRef(false);
   useEffect(() => {
     if (gm || autoPicked.current || selected) return;
     const first = view.nodes
-      .filter((n) => n.hackable && (n.type === 'directory' || n.type === 'firewall' || n.type === 'root'))
-      .sort((a, b) => a.position.x - b.position.x)[0];
+      .filter((n) => (n.hackable || (n.puzzle?.workable && !n.unlocked)) && (n.type === 'directory' || n.type === 'firewall' || n.type === 'root'))
+      .sort((a, b) => Number(!!b.puzzle) - Number(!!a.puzzle) || a.position.x - b.position.x)[0];
     if (first) {
       autoPicked.current = true;
       setSelected(first.id);
@@ -275,15 +276,36 @@ export function Console({
 
       <div className="split">
         <div className="stage">
-          <div className="stage__tabs" role="tablist" aria-label="Lock display">
-            <button role="tab" aria-selected={face} className={`stage__tab ${face ? 'on' : ''}`} onClick={() => setFace(true)}>
-              Lock face
-            </button>
-            <button role="tab" aria-selected={!face} className={`stage__tab ${!face ? 'on' : ''}`} onClick={() => setFace(false)}>
-              Map
-            </button>
+          <div className="stage__tabs" role="tablist" aria-label="Chamber display">
+            {(
+              [
+                ['chamber', 'Chamber'],
+                ['face', 'Lock face'],
+                ['map', 'Map'],
+              ] as const
+            ).map(([id, label]) => (
+              <button key={id} role="tab" aria-selected={stageTab === id} className={`stage__tab ${stageTab === id ? 'on' : ''}`} onClick={() => setStageTab(id)}>
+                {label}
+              </button>
+            ))}
           </div>
-          {face ? <LockFace view={view} gm={gm} selectedId={selected} onSelect={setSelected} flash={flash} /> : <NetworkMap items={items} selectedId={selected} onSelect={setSelected} />}
+          {stageTab === 'chamber' ? (
+            <ChamberStage
+              view={view}
+              gm={gm}
+              selectedId={selected}
+              onSelect={setSelected}
+              canAct={canAct}
+              sound={prefs.sound}
+              onMove={(nodeId, move) => act({ type: 'puzzleMove', nodeId, move })}
+              onSolve={(nodeId, answer) => act({ type: 'solvePuzzle', nodeId, answer })}
+              onReset={(nodeId) => act({ type: 'gmResetBoard', nodeId })}
+            />
+          ) : stageTab === 'face' ? (
+            <LockFace view={view} gm={gm} selectedId={selected} onSelect={setSelected} flash={flash} />
+          ) : (
+            <NetworkMap items={items} selectedId={selected} onSelect={setSelected} />
+          )}
         </div>
         <aside className="side">
           <div className="inspector">
@@ -299,7 +321,7 @@ export function Console({
                 </select>
               </label>
             )}
-            {!gm && !hacker && <p className="hint">You are watching. The GM can make you a lockpicker.</p>}
+            {!gm && !hacker && <p className="hint">You are watching. The GM can make you an adventurer.</p>}
             {node ? (
               <NodePanel
                 key={node.id}
@@ -311,9 +333,11 @@ export function Console({
                 hacker={hacker}
                 modifiers={modifiers}
                 sound={prefs.sound}
+                puzzleInStage={stageTab === 'chamber'}
                 act={{
                   hack: check((c) => ({ type: 'hack', nodeId: node.id, check: c })),
                   solve: (answer) => act({ type: 'solvePuzzle', nodeId: node.id, answer }),
+                  move: (move) => act({ type: 'puzzleMove', nodeId: node.id, move }),
                   password: (text) => act({ type: 'password', nodeId: node.id, text }),
                   rootOpen: () => act({ type: 'rootOpen', nodeId: node.id }),
                   spot: check((c) => ({ type: 'spotDecoy', nodeId: node.id, check: c })),
@@ -334,8 +358,8 @@ export function Console({
             ) : (
               <p className="hint">
                 {gm
-                  ? 'Select a part to pick it, open it or reveal it. Dim parts with the crossed eye are hidden from players. Use "Next round" to run round-based timers such as a patrol.'
-                  : 'Select a part to pick it or look at it.'}
+                  ? 'Select a feature to work its puzzle, pick it, open it or reveal it. Dim features are hidden from players. Use "Next round" to run round-based timers such as the doom clock.'
+                  : 'Select a feature to work it or look at it.'}
               </p>
             )}
             <Goals view={view} gm={gm} onGm={(id, done) => act({ type: 'gmObjective', objectiveId: id, done })} />
@@ -354,7 +378,7 @@ export function Console({
               view={view}
               gm={gm}
               ruleset={ruleset}
-              onAdd={() => act({ type: 'gmAddHacker', name: `Picker ${view.hackers.length + 1}` })}
+              onAdd={() => act({ type: 'gmAddHacker', name: `Adventurer ${view.hackers.length + 1}` })}
               onUpdate={(id, patch) => act({ type: 'gmUpdateHacker', hackerId: id, patch })}
               onRemove={(id) => act({ type: 'gmRemoveHacker', hackerId: id })}
               onReconnect={(id) => act({ type: 'gmReconnect', hackerId: id })}
@@ -364,7 +388,7 @@ export function Console({
                 <summary>GM tools</summary>
                 <div className="btn-row">
                   <button className="btn" onClick={() => act({ type: 'gmSetRoot', root: !view.root })}>
-                    {view.root ? 'Lock it again' : 'Open the whole lock'}
+                    {view.root ? 'Close it again' : 'Open the whole chamber'}
                   </button>
                   {anyErased && (
                     <button className="btn" onClick={() => act({ type: 'gmRestoreData' })}>
@@ -510,6 +534,68 @@ function DistractPatrol({
   onSubmit(c: CheckInput, who: { actor?: string; by?: string }): void;
 }) {
   const p = view.patrol!;
+  if (p.doom) return <HoldBack view={view} gm={gm} hacker={hacker} ruleset={ruleset} onSubmit={onSubmit} />;
+  return <DistractPatrolInner view={view} gm={gm} hacker={hacker} ruleset={ruleset} onSubmit={onSubmit} />;
+}
+
+/** Dungeon chambers: anyone may try to hold back the doom clock, at any time. */
+function HoldBack({
+  view,
+  gm,
+  hacker,
+  ruleset,
+  onSubmit,
+}: {
+  view: View;
+  gm: boolean;
+  hacker?: HackerState;
+  ruleset: Ruleset;
+  onSubmit(c: CheckInput, who: { actor?: string; by?: string }): void;
+}) {
+  const p = view.patrol!;
+  const [pick, setPick] = useState<string>(() => view.hackers[0]?.id ?? 'other');
+  const [by, setBy] = useState('');
+  const who = gm ? (pick === 'other' ? { by: by || 'Someone' } : { actor: pick }) : { actor: hacker?.id };
+  return (
+    <details>
+      <summary>Hold it back (+{p.rounds} rounds each time)</summary>
+      <p className="hint">
+        Bail the water, brace the ceiling, bar the door: describe how, and the GM may ask for another check than the one below.
+        {p.distractions ? ` Held back ${p.distractions} time${p.distractions === 1 ? '' : 's'}; each time is harder.` : ''}
+      </p>
+      {gm && (
+        <label className="inline-form">
+          Who{' '}
+          <select value={pick} onChange={(e) => setPick(e.target.value)}>
+            {view.hackers.map((h) => (
+              <option key={h.id} value={h.id}>
+                {h.name}
+              </option>
+            ))}
+            <option value="other">Someone else</option>
+          </select>
+          {pick === 'other' && <input aria-label="Name" placeholder="Name" value={by} maxLength={40} onChange={(e) => setBy(e.target.value)} />}
+        </label>
+      )}
+      <CheckForm ruleset={ruleset} title="Hold it back" check={ruleset.checks.traceEvade} dc={p.dc} onSubmit={(c) => onSubmit(c, who)} feedback={hacker?.feedback} />
+    </details>
+  );
+}
+
+function DistractPatrolInner({
+  view,
+  gm,
+  hacker,
+  ruleset,
+  onSubmit,
+}: {
+  view: View;
+  gm: boolean;
+  hacker?: HackerState;
+  ruleset: Ruleset;
+  onSubmit(c: CheckInput, who: { actor?: string; by?: string }): void;
+}) {
+  const p = view.patrol!;
   const tooSoon = p.started && p.partsOpen <= p.after;
   const busy = (id: string) => p.pickers.includes(id);
   const free = view.hackers.filter((h) => !busy(h.id));
@@ -638,7 +724,7 @@ function Alerts({
       )}
       {view.trace && (
         <div className="alert alert--danger" role="alert">
-          <strong>PATROL</strong> <span className="clock">{clockText(view.trace, now)}</span>
+          <strong>{view.patrol?.doom ? 'DOOM' : 'PATROL'}</strong> {view.patrol?.doom && <span>{view.trace.nodeName}:</span>} <span className="clock">{clockText(view.trace, now)}</span>
           {view.trace.paused && <span>(paused)</span>}
           {view.patrol && <DistractPatrol view={view} gm={gm} hacker={hacker} ruleset={ruleset} onSubmit={act.distract} />}
           {canAct && <>{!view.patrol && <details>
@@ -733,6 +819,7 @@ interface NodeActions {
   knock(): void;
   dispel(): void;
   solve(answer: unknown): void;
+  move(move: unknown): void;
   gmUnlock(u: boolean): void;
   gmDiscover(d: boolean): void;
   gmFire(): void;
@@ -749,6 +836,7 @@ function NodePanel({
   hacker,
   modifiers,
   sound,
+  puzzleInStage,
   act,
 }: {
   node: ViewNode;
@@ -759,6 +847,8 @@ function NodePanel({
   hacker?: HackerState;
   modifiers: View['modifiers'];
   sound: boolean;
+  /** The Chamber tab already shows this part's puzzle large, beside this panel. */
+  puzzleInStage?: boolean;
   act: NodeActions;
 }) {
   const [threatAct, setThreatAct] = useState<ThreatAction>('attack');
@@ -804,9 +894,10 @@ function NodePanel({
         </button>
       )}
 
-      {node.puzzle && !node.puzzle.solved && !node.unlocked && !node.erased && (
-        <PuzzlePanel puzzle={node.puzzle} answer={node.gm?.puzzle} canAct={canAct && node.puzzle.workable} sound={sound} onSolve={act.solve} />
+      {node.puzzle && !node.puzzle.solved && !node.unlocked && !node.erased && !puzzleInStage && (
+        <PuzzlePanel puzzle={node.puzzle} answer={node.gm?.puzzle} canAct={canAct && node.puzzle.workable} sound={sound} onSolve={act.solve} onMove={act.move} />
       )}
+      {node.puzzle && !node.puzzle.solved && !node.unlocked && !node.erased && puzzleInStage && <p className="hint">The puzzle is laid out in the chamber view.</p>}
       {node.puzzle?.solved && !node.unlocked && <p className="hint">The puzzle is solved. Now the mechanism itself.</p>}
 
       {canAct && node.hackable && (
@@ -1113,7 +1204,7 @@ function Hackers({
         })}
         {gm && (
           <button className="btn" onClick={onAdd}>
-            Add lockpicker
+            Add adventurer
           </button>
         )}
       </div>
