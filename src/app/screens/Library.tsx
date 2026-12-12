@@ -3,7 +3,7 @@ import { createEncounter, exportLibrary } from '../../engine';
 import type { Encounter } from '../../engine';
 import { RULESETS, findRuleset } from '../../rulesets';
 import { go } from '../hooks';
-import { demoChamber, demoEncounter, demoVault } from '../sample';
+import { Samples } from '../components/Samples';
 import { deleteRemote } from '../session-store';
 import { deleteEncounter, download, importEncounters, lastExport, markExported, saveEncounter } from '../storage';
 
@@ -21,8 +21,8 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
 
   const create = () => {
     const rs = findRuleset(rulesetId)!;
-    const blank = createEncounter(rs, 'New lock');
-    const enc = { ...blank, nodes: blank.nodes.map((n) => (n.type === 'entry' ? { ...n, name: 'Keyhole' } : n)) };
+    const blank = createEncounter(rs, 'New chamber');
+    const enc = { ...blank, nodes: blank.nodes.map((n) => (n.type === 'entry' ? { ...n, name: 'Entrance' } : n)) };
     saveEncounter(enc);
     go(`edit/${enc.id}`);
   };
@@ -35,11 +35,11 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
   return (
     <div className="screen screen--library">
       <div className="library">
-        <h1 className="glow">Locks</h1>
+        <h1 className="glow">Chambers</h1>
         {(stale || neverExported) && (
           <div className="banner banner--warn">
             {neverExported ? 'You have not exported a backup yet.' : `Your last backup is older than your latest changes (${new Date(last!).toLocaleDateString()}).`}{' '}
-            Locks are saved only in this browser.{' '}
+            Chambers are saved only in this browser.{' '}
             <button className="btn" onClick={exportAll}>
               Export everything
             </button>
@@ -59,36 +59,6 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
           </label>
           <button className="btn btn--primary" onClick={create}>
             New chamber
-          </button>
-          <button
-            className="btn"
-            onClick={() => {
-              const enc = demoChamber(findRuleset(rulesetId)!);
-              saveEncounter(enc);
-              go(`edit/${enc.id}`);
-            }}
-          >
-            Demo chamber
-          </button>
-          <button
-            className="btn"
-            onClick={() => {
-              const enc = demoVault(findRuleset(rulesetId)!);
-              saveEncounter(enc);
-              go(`edit/${enc.id}`);
-            }}
-          >
-            Demo vault
-          </button>
-          <button
-            className="btn"
-            onClick={() => {
-              const enc = demoEncounter(findRuleset(rulesetId)!);
-              saveEncounter(enc);
-              go(`edit/${enc.id}`);
-            }}
-          >
-            Demo lock
           </button>
           <button className="btn" onClick={() => file.current?.click()}>
             Import
@@ -115,7 +85,7 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
           />
         </div>
         {encounters.length === 0 ? (
-          <p className="hint">No locks yet. Make a new one, or import a file.</p>
+          <p className="hint">Nothing here yet. Start the tutorial below, try a sample chamber, make a new one, or import a file.</p>
         ) : (
           <ul className="list list--cards">
             {encounters.map((e) => {
@@ -125,7 +95,7 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
                   <div>
                     <strong>{e.name}</strong>
                     <div className="hint">
-                      {rs ? rs.name : `${e.ruleset.id} v${e.ruleset.version} (not installed)`} · {e.nodes.length} {e.nodes.length === 1 ? "node" : "nodes"} · edited{' '}
+                      {rs ? rs.name : `${e.ruleset.id} v${e.ruleset.version} (not installed)`} · {e.nodes.length} {e.nodes.length === 1 ? 'feature' : 'features'} · edited{' '}
                       {new Date(e.updatedAt).toLocaleString()}
                     </div>
                   </div>
@@ -150,6 +120,7 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
             })}
           </ul>
         )}
+        <Samples rulesetId={rulesetId} encounters={encounters} />
       </div>
     </div>
   );

@@ -47,7 +47,7 @@ export function Credits() {
         </p>
         <pre className="file">{credits}</pre>
         <h2>Fonts</h2>
-        <p>Cinzel by Natanael Gama, IM Fell English by Igino Marini, and Alegreya by Juan Pablo del Peral (Huerta Tipográfica), all SIL Open Font License 1.1.</p>
+        <p>Cinzel by Natanael Gama, IM Fell English by Igino Marini, Alegreya by Juan Pablo del Peral (Huerta Tipográfica), and Uncial Antiqua by Astigmatic, all SIL Open Font License 1.1.</p>
       </div>
     </div>
   );

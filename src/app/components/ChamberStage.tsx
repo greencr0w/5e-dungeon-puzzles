@@ -18,6 +18,9 @@ const KIND_ICON: Record<string, string> = {
   statues: 'face/crown',
   inlay: 'face/gem',
   pour: 'face/amphora',
+  ferry: 'face/canoe',
+  weave: 'face/reed',
+  stones: 'face/stone-pile',
   runes: 'module/security',
 };
 
@@ -53,7 +56,15 @@ export function ChamberStage({
   const status = (n: ViewNode) =>
     n.unlocked ? (n.puzzle ? 'solved' : 'open') : n.puzzle?.solved ? 'solved, check left' : n.puzzle ? (PUZZLE_KINDS.find((k) => k.id === n.puzzle!.kind)?.label ?? 'puzzle') : 'closed';
   return (
-    <div className="chamber">
+    <div
+      className="chamber"
+      onPointerMove={(e) => {
+        // Carry the lantern: a pool of warm light follows the pointer over the chamber.
+        const r = e.currentTarget.getBoundingClientRect();
+        e.currentTarget.style.setProperty('--lx', `${e.clientX - r.left}px`);
+        e.currentTarget.style.setProperty('--ly', `${e.clientY - r.top}px`);
+      }}
+    >
       <nav className="chamber__features" aria-label="Features of the chamber">
         {features.length === 0 && <p className="hint">Nothing found yet.</p>}
         {features.map((n) => (

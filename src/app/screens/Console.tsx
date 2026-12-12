@@ -3,12 +3,16 @@ import { play, playFor } from '../sound';
 import { fxFor, trigger } from '../fx';
 import { PUZZLE_KINDS, TOOL_QUALITY, isCountermeasure, pickBonus } from '../../engine';
 import type { Action, CheckInput, HackerState, Ruleset, ThreatAction, View, ViewCountdown, ViewNode, ViewObjective } from '../../engine';
+import { WardPanel } from '../components/WardPanel';
+import type { WardActions } from '../components/WardPanel';
 import { CheckForm, SecretRolls } from '../components/HackPanel';
 import { NetworkMap } from '../components/NetworkMap';
 import type { MapItem } from '../components/NetworkMap';
 import { LockFace } from '../components/LockFace';
+import { FenFlood } from '../components/FenFlood';
 import { ChamberStage } from '../components/ChamberStage';
 import { PuzzlePanel } from '../components/PuzzlePanel';
+import { ClickRhythm, DeckPanel, PlanningPanel } from '../components/Extras';
 import { TerminalLog } from '../components/TerminalLog';
 import type { Controller } from '../controller';
 import { Icon, iconFor } from '../icons';
@@ -30,6 +34,7 @@ const BLOCK_TEXT: Record<string, string> = {
   disconnected: 'This picker has stepped away from the lock.',
   patrol: 'A patrol cannot be picked. Distract it from the patrol panel at the top.',
   threat: 'A guardian. It only matters if it wakes.',
+  warded: 'A magical seal bars this part. Quiet it, dispel it, or speak its word (see Arcane below).',
 };
 
 /** How much noise the party has made, as a row of notches that fill toward the watch. */
@@ -49,6 +54,16 @@ function NoiseMeter({ noise, limit, alerted }: { noise: number; limit: number; a
       </span>
     </span>
   );
+}
+
+/** The edges waiting on a part's next pick: its own, plus the party's next check. */
+function nodeBoost(view: View, node: ViewNode) {
+  const a = node.edge;
+  const b = view.nextCheck;
+  if (!a && !b) return null;
+  if (!a || !b) return { ...(a ?? b)! };
+  const bonus = (a.bonus ?? 0) + (b.bonus ?? 0);
+  return { from: `${a.from}, ${b.from}`, ...(a.advantage || b.advantage ? { advantage: true } : {}), ...(a.disadvantage || b.disadvantage ? { disadvantage: true } : {}), ...(bonus ? { bonus } : {}) };
 }
 
 function clockText(c: ViewCountdown, now: number): string {
@@ -76,12 +91,15 @@ export function Console({
   prefs,
   toolbarExtra,
   sideExtra,
+  coach,
 }: {
   ctl: Controller;
   ruleset: Ruleset;
   prefs: Prefs;
   toolbarExtra?: React.ReactNode;
   sideExtra?: React.ReactNode;
+  /** Tutorial panel, given what is selected. */
+  coach?: (view: View, selected: string | null) => React.ReactNode;
 }) {
   const { view, gm, dispatch } = ctl;
   const [selected, setSelected] = useState<string | null>(null);
@@ -154,6 +172,9 @@ export function Console({
     if (n.gm?.fired && !n.threat?.hostile) tags.push('SPRUNG');
     if (n.gm && isCountermeasure(n.type) && (n.gm.disarmed || !n.gm.armed)) tags.push('OFF');
     if (n.gm?.membersOnly) tags.push('ARCANE');
+    if (n.edge && !n.unlocked) tags.push('EDGE');
+    if (n.dcMod && !n.unlocked) tags.push(`DC ${n.dcMod > 0 ? '+' : ''}${n.dcMod}`);
+    if (n.ward && !n.ward.ended) tags.push(n.ward.suppressed ? 'WARD QUIET' : n.ward.kind ? n.ward.kind.toUpperCase() : 'AURA');
     return {
       id: n.id,
       type: n.type,
@@ -181,10 +202,17 @@ export function Console({
   return (
     <SecretRolls.Provider value={view.secretRolls && !gm}>
     <div className={`screen ${gm ? 'screen--run' : 'screen--play'}`}>
+      {view.patrol?.doom && view.trace && !view.complete && <FenFlood clock={view.trace} now={now} />}
       <div className="toolbar">
         {!gm && <strong>{view.encounterName}</strong>}
         <span className="chip">Round {view.round}</span>
-        {gm && (
+        {view.planning?.active && <span className="chip chip--warn">PLANNING</span>}
+        {gm && view.planning?.active && (
+          <button className="btn btn--primary" onClick={() => act({ type: 'gmStartRun' })}>
+            Start the attempt
+          </button>
+        )}
+        {gm && !view.planning?.active && (
           <button className="btn" onClick={() => act({ type: 'nextRound' })}>
             Next round
           </button>
@@ -213,7 +241,7 @@ export function Console({
         {canAct && (
           <button
             className="btn"
-            title="Reveals Arcane Locks and every part marked magical"
+            title="Reveals Arcane Locks, wards and every part marked magical: glyphs are located and illusions seen through"
             onClick={() => {
               act({ type: 'detectMagic' });
               if (prefs.sound) play('magic');
@@ -309,6 +337,7 @@ export function Console({
         </div>
         <aside className="side">
           <div className="inspector">
+            {coach?.(view, selected)}
             {!ctl.fixedActor && view.hackers.length > 1 && (
               <label className="field field--inline">
                 Acting as
@@ -322,6 +351,24 @@ export function Console({
               </label>
             )}
             {!gm && !hacker && <p className="hint">You are watching. The GM can make you an adventurer.</p>}
+            <PlanningPanel
+              view={view}
+              gm={gm}
+              selected={node}
+              canScout
+              ruleset={ruleset}
+              onScout={(c, by) => dispatch({ type: 'scout', check: { ...c, actor: actorId }, ...(by ? { by } : {}) })}
+              onSpend={(use, nodeId) => act({ type: 'spendIntel', use, ...(nodeId ? { nodeId } : {}) })}
+              onStart={() => act({ type: 'gmStartRun' })}
+            />
+            <DeckPanel view={view} gm={gm} onDraw={() => act({ type: 'gmDrawComplication' })} />
+            {view.curseDc !== undefined && !view.curseKnown && !view.root && (
+              <details className="panel">
+                <summary>{ruleset.terminology.network === 'chamber' ? 'Look for a curse' : 'Study the lock'} (Insight, DC {view.curseDc})</summary>
+                <p className="hint">Some locks are more than locks. Spot a mimic, a soul bound in the wards or a spiteful mechanism before it springs its surprise. Anyone may try, even someone only watching.</p>
+                <CheckForm ruleset={ruleset} title={ruleset.terminology.network === 'chamber' ? 'Look for a curse' : 'Study the lock'} check="Wisdom (Insight)" dc={view.curseDc} onSubmit={(c) => dispatch({ type: 'studyCurse', check: { ...c, actor: actorId } })} />
+              </details>
+            )}
             {node ? (
               <NodePanel
                 key={node.id}
@@ -336,6 +383,7 @@ export function Console({
                 puzzleInStage={stageTab === 'chamber'}
                 act={{
                   hack: check((c) => ({ type: 'hack', nodeId: node.id, check: c })),
+                  listen: check((c) => ({ type: 'listen', nodeId: node.id, check: c })),
                   solve: (answer) => act({ type: 'solvePuzzle', nodeId: node.id, answer }),
                   move: (move) => act({ type: 'puzzleMove', nodeId: node.id, move }),
                   password: (text) => act({ type: 'password', nodeId: node.id, text }),
@@ -347,7 +395,12 @@ export function Console({
                   searchTraps: check((c) => ({ type: 'searchTraps', nodeId: node.id, check: c })),
                   force: check((c) => ({ type: 'force', nodeId: node.id, check: c })),
                   knock: () => act({ type: 'knock', nodeId: node.id }),
-                  dispel: () => act({ type: 'dispel', nodeId: node.id }),
+                  ward: {
+                    check: (purpose) => check((c) => ({ type: 'wardCheck', nodeId: node.id, purpose, check: c })),
+                    word: (text) => act({ type: 'wardWord', nodeId: node.id, text }),
+                    dispel: (slot, c) => act({ type: 'dispel', nodeId: node.id, slot, ...(c ? { check: c } : {}) }),
+                    gm: (patch) => act({ type: 'gmWard', nodeId: node.id, patch }),
+                  },
                   gmUnlock: (unlocked) => act({ type: 'gmUnlock', nodeId: node.id, unlocked }),
                   gmDiscover: (discovered) => act({ type: 'gmDiscover', nodeId: node.id, discovered }),
                   gmFire: () => act({ type: 'gmFire', nodeId: node.id }),
@@ -808,6 +861,7 @@ function Alerts({
 
 interface NodeActions {
   hack(c: CheckInput): void;
+  listen(c: CheckInput): void;
   password(pw: string): void;
   rootOpen(): void;
   spot(c: CheckInput): void;
@@ -817,7 +871,7 @@ interface NodeActions {
   searchTraps(c: CheckInput): void;
   force(c: CheckInput): void;
   knock(): void;
-  dispel(): void;
+  ward: WardActions;
   solve(answer: unknown): void;
   move(move: unknown): void;
   gmUnlock(u: boolean): void;
@@ -920,7 +974,10 @@ function NodePanel({
             feedback={hacker?.feedback}
             preset={node.puzzle ? undefined : view.autoModifiers}
             suggestedBonus={node.puzzle?.mode !== 'hints' && checkLabel(ruleset, node, skill) === ruleset.checks.hack ? pickBonus(hacker) : null}
+            boost={nodeBoost(view, node)}
+            timing={view.timingBar && node.puzzle?.mode !== 'hints' && !isCountermeasure(node.type) && node.type !== 'skill' ? { dc: node.dc } : null}
           />
+          {view.tells && !node.listened && !isCountermeasure(node.type) && node.type !== 'skill' && <Listen node={node} ruleset={ruleset} sound={sound} onSubmit={act.listen} />}
         </>
       )}
 
@@ -937,41 +994,17 @@ function NodePanel({
             <CheckForm ruleset={ruleset} title={`Force ${node.name}`} check="Strength (Athletics)" dc={node.dc} onSubmit={act.force} feedback={hacker?.feedback} />
           </details>
           <details>
-            <summary>Use a key or command word</summary>
-            <form
-              className="inline-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const pw = new FormData(e.currentTarget).get('pw') as string;
-                act.password(pw);
-                e.currentTarget.reset();
-              }}
-            >
-              <input name="pw" placeholder="Key or word" aria-label="Key or command word" autoComplete="off" />
-              <button className="btn">Try</button>
-            </form>
-          </details>
-          <details>
             <summary>Cast a spell</summary>
             <div className="btn-row">
               <button className="btn" title="Opens this part outright, or suppresses an Arcane Lock. Heard 300 feet away." onClick={act.knock}>
                 Knock (loud)
               </button>
-              {node.type === 'security' && (
-                <button className="btn" title="Ends the Arcane Lock" onClick={act.dispel}>
-                  Dispel Magic
-                </button>
-              )}
-            </div>
+</div>
           </details>
         </div>
       )}
-      {canAct && isCountermeasure(node.type) && node.type !== 'trace' && !node.unlocked && !node.erased && !node.gm?.disarmed && (
-        <div className="btn-row">
-          <button className="btn" title="Ends a magical trap such as a glyph. Mundane traps are unaffected." onClick={act.dispel}>
-            Cast Dispel Magic
-          </button>
-        </div>
+      {node.type !== 'threat' && !node.erased && !node.destroyed && (canAct || node.ward) && (
+        <WardPanel ward={node.ward} ruleset={ruleset} canAct={canAct} gm={gm} nodeName={node.name} act={act.ward} />
       )}
 
       {!node.unlocked && !node.hackable && !node.rootOpenable && !node.erased && !node.destroyed && node.type !== 'threat' && (
@@ -1082,6 +1115,26 @@ function NodePanel({
         </div>
       )}
     </div>
+  );
+}
+
+/** Put an ear to the part: a Perception check (DC 5 below the pick) to hear its tell. The click rhythm gives advantage. */
+function Listen({ node, ruleset, sound, onSubmit }: { node: ViewNode; ruleset: Ruleset; sound: boolean; onSubmit(c: CheckInput): void }) {
+  const [rhythm, setRhythm] = useState<'hit' | 'miss' | null>(null);
+  return (
+    <details className="lockcraft">
+      <summary>Listen to {node.name}</summary>
+      <p className="hint">Ear to the lock, feel for the tell. Success tells you how it will fight and gives advantage on the next pick. Once per part; failing badly makes noise.</p>
+      <ClickRhythm seed={node.id} sound={sound} result={rhythm} onResult={setRhythm} />
+      <CheckForm
+        ruleset={ruleset}
+        title={`Listen to ${node.name}`}
+        check="Wisdom (Perception)"
+        dc={node.dc !== undefined ? Math.max(5, node.dc - 5) : undefined}
+        edge={rhythm === 'hit' ? 'caught the rhythm' : null}
+        onSubmit={onSubmit}
+      />
+    </details>
   );
 }
 

@@ -3,8 +3,8 @@
 ## Chamber puzzles (shared boards)
 
 Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `bells`, `scales`, `statues`,
-`inlay`, `pour`) are worked piece by piece on a board the whole party shares. They live in
-`src/engine/boards.ts` and `src/engine/boards2.ts` (pure, no React):
+`inlay`, `pour`, `ferry`, `weave`, `stones`) are worked piece by piece on a board the whole party shares. They live in
+`src/engine/boards.ts`, `src/engine/boards2.ts` and `src/engine/boards3.ts` (pure, no React):
 
 - `Puzzle.board` is the design (`BoardSpec`, solution included, GM only). `Puzzle.onWrong` is what a
   wrong move costs: `none`, `failure` (failure count, guarding traps fire; plates, mirrors, scales and pour deal SRD
@@ -14,11 +14,12 @@ Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `
 - `applyMove(puzzle, state, move, hints)` applies one move: `{flip}`, `{tone}` / `{replay}`, `{slide}`,
   `{turn}` / `{release}`, `{step}` / `{back}`, `{turn}` (mirror), `{pull}`, `{toggle}` / `{weigh}`
   (scales), `{turn, back?}` (statues), `{piece, cell, rot}` / `{piece, remove}` (inlay), `{fill}` /
-  `{empty}` / `{pour: [from, to]}` / `{offer}` (pour). The session action is
+  `{empty}` / `{pour: [from, to]}` / `{offer}` (pour), `{carry: [items]}` (ferry), `{cell, mark}` (weave: 0 open,
+  1 reed, 2 marked empty), `{pile, take}` (stones; the guardian answers in the same move). The session action is
   `puzzleMove` (any player, any time); the GM has `gmResetBoard`.
 - Hints (study checks in `hints` mode) are per kind: a memory pair glimpsed, a note carved, a panel
   marked, a channel stone or mirror set fast, a safe plate shown, a rope to pull marked, an item's weight judged, a statue's facing shown, a
-  piece's place marked, the next pours worked out. Never all.
+  piece's place marked, the next pours worked out, the next crossing worked out, a reed shown, the winning take seen. Never all.
 - `randomBoard` only deals solvable, unsolved boards; `boardProblems` checks hand-made ones.
 
 UI: `src/app/components/BoardPuzzles.tsx` (one component per kind) and `ChamberStage.tsx`
@@ -41,6 +42,7 @@ A puzzle is plain data on the node, so it saves, exports and syncs with everythi
 | `dial` | Spin a combination dial and stop at each number | 2-5 numbers 0-39, no repeats in a row | Wisdom (Perception) (listening for the wheels) | yes |
 | `wards` | File notches in a key blank so it slips past the wards | depth 0-3 per place, 3-7 places | Intelligence (Investigation) (peering into the keyway) | yes |
 | `levers` | Lift each lever tumbler to its gate | height 1-5 per lever, 2-7 levers | Dexterity with thieves' tools | yes |
+| `tiles` | Slide the tiles of a stone seal until the carving is whole | the tiles slid, in order (replayed from `tiles`, must end solved) | Intelligence (Arcana or Investigation); each hint shows the next tile to slide | no |
 
 The arcane kinds are magic: forcing the part is refused until the puzzle is solved
 (unless the mode is `or`). The mechanical kinds behave like any other part: a crowbar
@@ -53,7 +55,11 @@ still works, loudly.
 - `hints`: the check no longer opens it; each success reveals one more part of the answer
   (never the last part; a riddle reveals up to half its letters). Only the puzzle opens it.
 
-A wrong answer counts as a failed attempt (failure thresholds, traps that fire on failure,
+- `edge`: the check opens it as usual; solving the puzzle first gives advantage on that
+  check (stored as `NodeState.edge`). Wrong answers are not failures, but after three
+  (`EDGE_TRIES`) the edge is lost for that part.
+
+Outside `edge` mode, a wrong answer counts as a failed attempt (failure thresholds, traps that fire on failure,
 noise). A wrong sigil also deals backlash.
 
 ## Engine contract
@@ -105,3 +111,25 @@ Things worth keeping when porting:
 - Hints never reveal the last part.
 - A wrong answer is a failed attempt, so existing failure-triggered countermeasures fire.
 - `puzzleProblems` runs inside `validateGraph`, so a broken puzzle shows in the editor's problem list.
+
+## Table extras (both tools)
+
+Shared data layout, the same in Genesis Terminal: `Boost {advantage?, disadvantage?, bonus?, from}`
+on `NodeState.edge` (the next pick of that part) and `Session.nextCheck` (the party's next check);
+`NodeState.dcMod`; `Encounter.timingBar`, `planning {rolls, dc}`, `complications {every, cards?}`;
+`Session.planning {active, rollsLeft, intel}` and `deck {pile, drawn}`. Intel uses: `reveal`,
+`prep` (DC -2, at most -4), `hint`, `edge`. Lock sim only: `Encounter.tells` (listen for a part's
+tell, `NodeState.listened`), `Session.curseKnown` / `curseSpotted` (study the lock, Insight DC 15)
+and the `spiteful` curse. Cards live in `src/engine/complications.ts`.
+
+## The fen puzzles (boards3.ts)
+
+- **Ferry crossing** (`ferry`): items cross black water in a punt that carries the ferryman and 1 to 3 more.
+  Pairs in `enemies` may never be left on a bank without the ferryman; doing so fishes everything back to the
+  start (a wrong move). Deals 3 to 6 passengers, solvable, at least five crossings (BFS in `ferrySolution`).
+- **Reed lattice** (`weave`): a picture grid from run-length clues ("knots"). Any grid that matches every row and
+  column solves it, so ambiguous pictures are fine. Pictures are fen motifs (heron, lantern, frog, bulrush, moon)
+  or random knots 3 to 10 a side.
+- **Hag's stones** (`stones`): a take-away game against a guardian who plays perfectly (memoised search in
+  `stonesWin`). 1 to 3 piles, an optional limit per turn, last stone wins or loses. Only games the party (moving
+  first) can win are dealt or accepted. A lost game resets the piles and is a wrong move (default: the doom clock).

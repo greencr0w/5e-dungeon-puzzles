@@ -5,6 +5,73 @@ import type { Encounter, NetNode, Ruleset } from '../engine';
 type Spec = [key: string, type: NetNode['type'], parent: string, x: number, y: number, partial?: Partial<NetNode> & { guardKeys?: string[]; requiresKeys?: string[] }];
 
 /** A ready-made lock that uses every part type, for trying the app out. */
+function build(enc: Encounter, specs: Spec[]): { enc: Encounter; ids: Record<string, string> } {
+  const ids: Record<string, string> = { entry: enc.nodes[0]!.id };
+  for (const [key, type, parent, x, y, partial = {}] of specs) {
+    const { guardKeys, requiresKeys, ...rest } = partial;
+    const r = addNode(enc, type, {
+      ...rest,
+      parentId: ids[parent],
+      position: { x, y },
+      guards: (guardKeys ?? []).map((k) => ids[k]!),
+      ...(requiresKeys ? { requires: requiresKeys.map((k) => ids[k]!) } : {}),
+    });
+    enc = r.encounter;
+    ids[key] = r.node.id;
+  }
+  return { enc, ids };
+}
+
+/**
+ * A heist that shows the table extras: case the place first, a complications
+ * deck, listening for tells, the timing bar, a spiteful lock and two puzzles
+ * that give an edge (a riddle door and a sliding tile seal).
+ */
+export function heistEncounter(ruleset: Ruleset): Encounter {
+  let enc = createEncounter(ruleset, 'Demo heist: The Gilded Seal Vault');
+  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: 'Vault Antechamber', position: { x: 520, y: 0 } })) };
+  const specs: Spec[] = [
+    ['riddle', 'firewall', 'entry', 260, 160, {
+        name: 'Riddle Door',
+        tier: 1,
+        puzzle: { kind: 'riddle', mode: 'edge', clue: 'Carved over the lintel: "The more of me you take, the more you leave behind."', answer: 'footsteps' },
+      }],
+    ['cellar', 'data', 'riddle', 80, 320, { name: 'Wine Cellar', tier: 0, content: 'Dusty racks. One bottle is a lever: it is labelled "Vintage of the Founding".' }],
+    ['tumbler1', 'directory', 'riddle', 300, 320, { name: 'Brass Tumbler', tier: 1 }],
+    ['seal', 'firewall', 'entry', 780, 160, {
+        name: 'Gilded Seal',
+        tier: 2,
+        magical: true,
+        puzzle: { kind: 'tiles', mode: 'edge', clue: 'A round golden seal, cut into nine tiles and slid out of true. One tile is missing.', tiles: [1, 3, 5, 7, 4, 6, 2, 8, 0], sequence: [8, 2, 7, 4, 2, 8, 6, 5, 3, 2, 5, 6] },
+      }],
+    ['tumbler2', 'directory', 'seal', 640, 320, { name: 'Steel Tumbler', tier: 2 }],
+    ['tumbler3', 'directory', 'seal', 900, 320, { name: 'Mithral Tumbler', tier: 3 }],
+    ['needle', 'feedback', 'seal', 1100, 320, { name: 'Needle Trap', tier: 2, guardKeys: ['tumbler3'] }],
+    ['bolt', 'root', 'tumbler2', 760, 480, { name: 'Vault Bolt', tier: 3, requiresKeys: ['tumbler1', 'tumbler2', 'tumbler3'] }],
+    ['crown', 'data', 'bolt', 760, 640, { name: 'Coronation Crown', tier: 3, content: 'The crown of the old queen. The guild will pay ten thousand for it, the crown prince rather more.' }],
+    ['patrol', 'trace', 'entry', 1100, 160, { name: 'Vault Wardens', tier: 2, variant: 'located' }],
+  ];
+  const built = build(enc, specs);
+  return {
+    ...built.enc,
+    settings: { ...built.enc.settings, curse: 'spiteful', noiseLimit: 6 },
+    timingBar: true,
+    tells: true,
+    planning: { rolls: 3, dc: 13 },
+    complications: { every: 2 },
+    objectives: [
+      {
+        id: 'goal-crown',
+        kind: 'open',
+        nodeId: built.ids.crown!,
+        label: 'Lift the Coronation Crown',
+        rewards: [{ kind: 'loot', title: 'Coronation Crown', text: 'Gold, sapphires and a very large problem.' }],
+      },
+    ],
+    loot: 'Racks of minted bars stamped with the royal seal: 2,000 gp, too heavy to carry all of it.',
+  };
+}
+
 export function demoEncounter(ruleset: Ruleset): Encounter {
   let enc = createEncounter(ruleset, "Demo: The Moneylender's Strongroom");
   enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: 'Strongroom Door', position: { x: 680, y: 0 } })) };
@@ -81,6 +148,74 @@ export function demoEncounter(ruleset: Ruleset): Encounter {
   ];
   return { ...enc, objectives, loot: 'Three iron-bound chests: 640 gp in mixed coin, a ledger of debts owed by half the city council, and a signet ring of House Vahn.' };
 }
+
+/**
+ * A wizard's coffer that shows off wards: an Arcane Lock on the lid, a Glyph of
+ * Warding on the inner tray, an Alarm on the strap, a false bottom hidden by
+ * an illusion, and gnomish techno-arcana (arcane clockwork, a charged coil and a
+ * runic engine holding the last bolt). Detect Magic, Arcana, Investigation, Knock and Dispel Magic all
+ * have something to do here.
+ */
+export function wardedDemoEncounter(ruleset: Ruleset): Encounter {
+  let enc = createEncounter(ruleset, "Demo: The Archmage's Coffer");
+  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: 'Coffer Keyhole', position: { x: 480, y: 0 } })) };
+  const ids: Record<string, string> = { entry: enc.nodes[0]!.id };
+  const specs: Spec[] = [
+    ['strap', 'directory', 'entry', 160, 160, {
+        name: 'Leather Strap',
+        tier: 0,
+        content: 'A buckled strap. Something hums faintly in the buckle.',
+        ward: { kind: 'glyph', power: 'alarm', name: 'Alarm', level: 1, dc: 14, effect: 'alarm', school: 'abjuration' },
+      }],
+    ['lid', 'directory', 'entry', 480, 160, {
+        name: 'Silver Lid Lock',
+        tier: 2,
+        ward: { kind: 'seal', power: 'arcane-lock', name: 'Arcane Lock', level: 2, dc: 15, bonus: 10, school: 'abjuration', password: 'Nyx' },
+      }],
+    ['cogs', 'directory', 'strap', 0, 320, {
+        name: 'Clockwork Tumbler',
+        tier: 1,
+        content: 'A brass tumbler that ticks softly. Behind it, a spare key on a hook.',
+        ward: { kind: 'seal', power: 'clockwork-ward', name: 'Arcane clockwork', level: 3, dc: 14, bonus: 5, school: 'transmutation', altCheck: "Intelligence with tinker's tools" },
+      }],
+    ['coil', 'data', 'cogs', 0, 480, {
+        name: 'Copper Coil Drawer',
+        tier: 1,
+        content: 'A drawer of copper wire, lodestones and a spare arcane focus.',
+        ward: { kind: 'glyph', power: 'arcane-capacitor', name: 'Arcane capacitor', level: 4, dc: 14, effect: 'damage', damage: '4d10', damageType: 'lightning', save: 'Dexterity', school: 'evocation', altCheck: "Intelligence with tinker's tools" },
+      }],
+    ['note', 'data', 'strap', 160, 320, { name: 'Tucked Note', tier: 0, content: 'Apprentice: the coffer answers to the name of my old cat. Do NOT touch the tray.' }],
+    ['tray', 'data', 'lid', 400, 320, {
+        name: 'Inner Tray',
+        tier: 1,
+        content: 'Spell components, neatly labelled, and a ring of brass keys.',
+        ward: { kind: 'glyph', power: 'glyph-of-warding', name: 'Glyph of Warding', level: 3, dc: 15, effect: 'damage', damage: '5d8', damageType: 'thunder', save: 'Dexterity', school: 'abjuration' },
+      }],
+    ['bottom', 'data', 'lid', 600, 320, {
+        name: 'False Bottom',
+        tier: 2,
+        content: 'A slim spellbook bound in grey leather: the archmage\'s travelling book.',
+        ward: { kind: 'veil', power: 'illusory-wall', name: 'Major Image', level: 3, dc: 15, school: 'illusion' },
+      }],
+    ['seal', 'root', 'bottom', 600, 480, {
+        name: 'Sealed Compartment',
+        tier: 2,
+        content: 'The last compartment slides open.',
+        ward: { kind: 'seal', power: 'runic-engine', name: 'Runic engine', level: 6, dc: 15, barrier: true, school: 'abjuration', altCheck: "Intelligence with tinker's tools", note: 'A gnomish engine of runes and brass gears holds the bolt. Stop it with a strong dispel, Arcana, or a tinker\'s hands.' },
+      }],
+  ];
+  for (const [key, type, parent, x, y, partial = {}] of specs) {
+    const { guardKeys: _g, requiresKeys: _r, ...rest } = partial;
+    const r = addNode(enc, type, { ...rest, parentId: ids[parent], position: { x, y } });
+    enc = r.encounter;
+    ids[key] = r.node.id;
+  }
+  const objectives: Encounter['objectives'] = [
+    { id: 'goal-book', kind: 'open', nodeId: ids.bottom!, label: "Find the archmage's spellbook", rewards: [{ kind: 'loot', title: 'Travelling spellbook', text: 'Holds Arcane Lock, Glyph of Warding, Knock and two spells nobody at the table recognises.' }] },
+  ];
+  return { ...enc, objectives, objectiveMode: 'all' };
+}
+
 
 /** A seeded random source so the demo chamber is the same every time. */
 function seeded(seed: number) {

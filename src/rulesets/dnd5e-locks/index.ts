@@ -1,6 +1,7 @@
 import type { Ruleset, SkillDef, TierDef } from '../../engine/ruleset';
 import { getSetting, tierDef } from '../../engine/ruleset';
 import { daemonActive } from '../../engine/session';
+import { wardDc } from '../../engine/arcana';
 import { NODE_CATEGORY, NODE_TYPES } from '../../engine/types';
 import type { CheckInput, Encounter, RollMode } from '../../engine/types';
 
@@ -111,7 +112,7 @@ export const dnd5eLocks: Ruleset = {
     { key: 'threatsAtTable', label: 'Run guardians at the table', type: 'boolean', default: true, help: 'The app only shows guardians and tracks the HP you type in, for full combat.' },
     { key: 'maker', label: "Maker's mark", type: 'string', default: 'none', options: ['none', 'dwarven', 'elven', 'gnomish', 'guild'], help: 'dwarven: heavy iron, DC +5 to force. elven: whisper-quiet (failures make no noise) and you feel the pins from further off. gnomish: a hidden spring jabs the first time a pick fails by 5 or more (1d4 piercing). guild: a thieves\' cant mark hints at the traps.' },
     { key: 'condition', label: 'Condition', type: 'string', default: 'sound', options: ['sound', 'rusted', 'oiled', 'frozen', 'flooded'], help: 'rusted: disadvantage to pick, DC -5 to force. oiled: advantage to pick. frozen or flooded: it must be thawed or drained (3 rounds) before it can be picked.' },
-    { key: 'curse', label: 'Curse', type: 'string', default: 'none', options: ['none', 'mimic', 'soulbound'], help: 'mimic: the lock is a mimic and bites on failed picks. soulbound: the lock whispers on every failed pick (Wisdom save or frightened).' },
+    { key: 'curse', label: 'Curse', type: 'string', default: 'none', options: ['none', 'mimic', 'soulbound', 'spiteful'], help: 'mimic: the lock is a mimic and bites on failed picks. soulbound: the lock whispers on every failed pick (Wisdom save or frightened). spiteful: the lock fights back; a pick failed by 5 or more springs the last part you opened shut again. Anyone may study the lock first (Wisdom (Insight), DC 15) to spot a curse and take away its surprise.' },
     { key: 'noiseLimit', label: 'Noise before the watch comes', type: 'number', default: 10, help: 'Failed picks, snapped picks, forcing and Knock all make noise. At this much, every alarm rings, patrols set out, and a patrol already on its way hurries 2 rounds. 0 turns the noise meter off.' },
     { key: 'modRushing', label: 'Rushing (in combat) gives', type: 'string', default: 'dc', options: ['dc', 'roll'], help: '"dc" = DC +5, "roll" = disadvantage. Homebrew.' },
   ],
@@ -252,10 +253,10 @@ export const dnd5eLocks: Ruleset = {
     deep: { label: 'Improvised tools', crash: 'Tools useless; optional slashing damage.' },
   },
   nodeDc(node, { encounter, session }) {
-    if (node.customDc != null) return node.customDc + arcaneLockBonus(node, encounter, session);
+    if (node.customDc != null) return wardDc(node, session, node.customDc + arcaneLockBonus(node, encounter, session));
     let dc = tierDef(dnd5eLocks, node.tier).dc;
     if (node.type === 'firewall') dc += getSetting<number>(dnd5eLocks, encounter, 'firewallBonus');
-    return dc + arcaneLockBonus(node, encounter, session);
+    return wardDc(node, session, dc + arcaneLockBonus(node, encounter, session));
   },
   resolveCheck(check: CheckInput, dc: number) {
     const margin = check.total - dc;

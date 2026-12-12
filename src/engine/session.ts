@@ -4,10 +4,15 @@ import type { Rng } from './dice';
 import { getSetting, phrase } from './ruleset';
 import type { CheckResult, PhraseKey, Ruleset } from './ruleset';
 import { NODE_CATEGORY, isCountermeasure } from './types';
-import { PUZZLE_KINDS, checkAnswer, isArcanePuzzle, isChamberPuzzle, maxHints, wrongCost } from './puzzle';
+import { EDGE_TRIES, PUZZLE_KINDS, checkAnswer, isArcanePuzzle, isChamberPuzzle, maxHints, wrongCost } from './puzzle';
 import { applyMove, initialBoard, MEMORY_FACES } from './boards';
+import { COMPLICATIONS, defaultDeck } from './complications';
+import { arcanaOf, dispelDc, identifyDc, parseDice, veiled, wardActive, wardBars, wardKnown, wardState, wordMatches } from './arcana';
+import type { WardPurpose, WardState } from './arcana';
 import type {
+  Boost,
   CheckInput,
+  IntelUse,
   ConnectionType,
   Countdown,
   Encounter,
@@ -141,7 +146,12 @@ function modifierDc(rs: Ruleset, enc: Encounter, check: CheckInput): number {
 
 /** The DC for a check against a node, including situation modifiers. */
 export function checkDc(enc: Encounter, session: Session, rs: Ruleset, node: NetNode, check?: CheckInput, extra = 0): number {
-  return rs.nodeDc(node, { encounter: enc, session }) + (check ? modifierDc(rs, enc, check) : 0) + extra;
+  return nodeDcNow(enc, session, rs, node) + (check ? modifierDc(rs, enc, check) : 0) + extra;
+}
+
+/** A part's DC now: the ruleset's DC plus any change from intel or complications. */
+export function nodeDcNow(enc: Encounter, session: Session, rs: Ruleset, node: NetNode): number {
+  return rs.nodeDc(node, { encounter: enc, session }) + (nodeState(session, node.id).dcMod ?? 0);
 }
 
 /**
@@ -157,7 +167,7 @@ function cascadeDiscover(enc: Encounter, session: Session, fromId: string): NetN
     if (seen.has(id)) continue;
     seen.add(id);
     for (const child of childrenOf(enc, id)) {
-      if (concealed(child) || !canBeFound(child, session)) continue;
+      if (concealed(child) || veiled(child, session) || !canBeFound(child, session)) continue;
       const cs = st(session, child);
       if (!cs.discovered) {
         cs.discovered = true;
@@ -229,7 +239,7 @@ export function startSession(enc: Encounter, ruleset: Ruleset, now = new Date())
   };
   for (const n of enc.nodes) {
     session.nodes[n.id] = {
-      discovered: n.type === 'entry' || (n.visibleAtStart && !concealed(n) && !n.membersOnly),
+      discovered: n.type === 'entry' || (n.visibleAtStart && !concealed(n) && !veiled(n, undefined) && !n.membersOnly),
       unlocked: n.type === 'entry' || !n.locked,
     };
     if (n.type === 'threat') session.threats[n.id] = threatState(ruleset, n);
@@ -237,9 +247,12 @@ export function startSession(enc: Encounter, ruleset: Ruleset, now = new Date())
   pushLog(session, 'info', 'session-start', ruleset.messages.sessionStart(enc));
   discoverFromAllOpen(enc, session);
   openingNotes(enc, session, ruleset);
-  for (const t of enc.nodes) {
-    if (isCountermeasure(t.type) && isLive(session, t) && triggerOf(ruleset, t) === 'start') fireTrap(enc, session, ruleset, t, undefined, {});
-  }
+  const planning = planningRules(enc);
+  if (enc.complications) session.deck = { pile: deckCards(enc), drawn: [] };
+  if (planning) {
+    session.planning = { active: true, rollsLeft: planning.rolls, intel: 0 };
+    pushLog(session, 'info', 'planning-start', `PLANNING: before anyone touches a thing, the party may make ${planning.rolls} scouting check${planning.rolls === 1 ? '' : 's'} (DC ${planning.dc}) to case the place. The GM starts the attempt.`);
+  } else fireStartTraps(enc, session, ruleset, {});
   return session;
 }
 
@@ -255,7 +268,9 @@ export type AttemptBlock =
   | 'disconnected'
   | 'threat'
   | 'destroyed'
-  | 'puzzle';
+  | 'puzzle'
+  | 'planning'
+  | 'warded';
 
 /** Why a node can't be hacked right now, or null if it can. */
 export function attemptBlock(enc: Encounter, session: Session, nodeId: string, actor?: string): AttemptBlock | null {
@@ -265,10 +280,12 @@ export function attemptBlock(enc: Encounter, session: Session, nodeId: string, a
   if (!ns.discovered) return 'not-discovered';
   if (ns.destroyed || ns.erased) return 'destroyed';
   if (ns.unlocked) return 'already-open';
+  if (session.planning?.active) return 'planning';
   if (node.type === 'threat') return 'threat';
   if (!pathOpen(enc, session, nodeId)) return 'parent-locked';
   if ((node.requires ?? []).some((r) => !isOpen(session, r))) return 'requires-open';
   if (puzzleWaiting(node, ns)) return 'puzzle';
+  if (wardBars(node, session)) return 'warded';
   if (session.lockout) return 'locked-out';
   const h = hackerFor(session, actor);
   if (h && h.status !== 'connected') return 'disconnected';
@@ -288,6 +305,10 @@ function onUnlock(enc: Encounter, s: Session, rs: Ruleset, node: NetNode): NetNo
   ns.discovered = true;
   ns.unlocked = true;
   delete ns.decoy;
+  delete ns.edge;
+  if (!isCountermeasure(node.type) && node.type !== 'entry' && node.type !== 'root') s.lastOpened = node.id;
+  // A glyph goes off as the part it guards opens.
+  if (node.ward?.kind === 'glyph' && wardActive(node, s)) fireGlyph(enc, s, rs, node, undefined, {});
   const found: NetNode[] = [];
   if (isCountermeasure(node.type)) {
     ns.disarmed = true;
@@ -758,9 +779,12 @@ export function tick(enc: Encounter, session: Session, rs: Ruleset, opts: Opts =
 
 /** Combat rounds: advance one round. Round-based trace and purge count down. */
 export function nextRound(enc: Encounter, session: Session, rs: Ruleset, opts: Opts = {}): Session {
+  if (session.planning?.active) throw new Error('The attempt has not started yet');
   const s = clone(session);
   s.round += 1;
   say(s, rs, 'info', 'newRound', { round: s.round });
+  const every = Math.floor(enc.complications?.every ?? 0);
+  if (every > 0 && (s.round - 1) % every === 0 && !s.complete) drawComplication(enc, s, rs, opts);
   if (s.trace && s.trace.unit === 'rounds' && !s.trace.paused) {
     s.trace.remaining -= 1;
     const node = getNode(enc, s.trace.nodeId)!;
@@ -914,7 +938,7 @@ export function search(enc: Encounter, session: Session, rs: Ruleset, term: stri
 
 /** True if a node is magical for Detect Magic. */
 export function isMagical(node: NetNode): boolean {
-  return node.type === 'security' || node.magical === true;
+  return node.type === 'security' || node.magical === true || !!node.ward;
 }
 
 /**
@@ -923,11 +947,21 @@ export function isMagical(node: NetNode): boolean {
  */
 export function detectMagic(enc: Encounter, session: Session, rs: Ruleset): { session: Session; found: NetNode[] } {
   const s = clone(session);
-  const found = enc.nodes.filter((n) => isMagical(n) && !nodeState(s, n.id).discovered && canBeFound(n, s));
+  // Wards: their auras show, glyphs are located and veils seen through. Ended wards leave nothing.
+  const magical = (n: NetNode) => (n.ward ? !wardState(s, n.id).ended : isMagical(n));
+  const found = enc.nodes.filter((n) => magical(n) && !nodeState(s, n.id).discovered && canBeFound(n, s));
   for (const n of found) st(s, n).discovered = true;
-  const all = enc.nodes.filter((n) => isMagical(n) && nodeState(s, n.id).discovered);
-  if (all.length) say(s, rs, 'success', 'searchFound', { term: 'magic', names: all.map((n) => n.name).join(', ') });
-  else say(s, rs, 'info', 'searchNothing', { term: 'magic' });
+  for (const n of enc.nodes) {
+    if (!n.ward || wardState(s, n.id).ended || !nodeState(s, n.id).discovered) continue;
+    const ws = wardOf(s, n);
+    ws.sensed = true;
+    if (n.ward.kind !== 'seal') ws.found = true;
+  }
+  const all = enc.nodes.filter((n) => magical(n) && nodeState(s, n.id).discovered);
+  if (all.length) {
+    const names = all.map((n) => (n.ward?.school ? `${n.name} (${n.ward.school})` : n.name)).join(', ');
+    pushLog(s, 'success', 'searchFound', phrase(rs, 'searchFound', { term: 'magic', names }));
+  } else say(s, rs, 'info', 'searchNothing', { term: 'magic' });
   return { session: s, found };
 }
 
@@ -1146,6 +1180,17 @@ export function castKnock(enc: Encounter, session: Session, rs: Ruleset, nodeId:
   if (isCountermeasure(node.type) || node.type === 'threat') throw new Error('Knock only opens locks');
   const s = clone(session);
   pushLog(s, 'warning', 'knock', `KNOCK: a loud knock rings out from ${node.name}, audible 300 feet away.`, { nodeId });
+  if (node.ward?.kind === 'seal' && wardActive(node, s)) {
+    // Like Arcane Lock, a seal on this part is only suppressed.
+    const rounds = arcanaOf(rs).suppress.open;
+    const ws = wardOf(s, node);
+    ws.suppressedUntil = s.round + rounds;
+    ws.sensed = true;
+    pushLog(s, 'info', 'ward-suppressed', `The ${wardName(node, ws)} on ${node.name} is suppressed for ${rounds} rounds; the part itself stays shut.`, { nodeId });
+    makeNoise(enc, s, rs, actor, opts);
+    addNoise(enc, s, rs, 6, actor, opts);
+    return s;
+  }
   const arcane = enc.nodes.filter((n) => n.type === 'security' && !isOpen(s, n.id) && !nodeState(s, n.id).disarmed);
   if (arcane.length) {
     for (const a of arcane) logDiscovered(s, rs, onUnlock(enc, s, rs, a));
@@ -1158,18 +1203,226 @@ export function castKnock(enc: Encounter, session: Session, rs: Ruleset, nodeId:
   return s;
 }
 
-/** Dispel Magic on a part: ends an Arcane Lock or a magical trap. Anything else is unaffected. */
-export function castDispel(enc: Encounter, session: Session, rs: Ruleset, nodeId: string): Session {
+/**
+ * Dispel Magic on a part: ends a ward on it, an Arcane Lock or a magical trap.
+ * A ward of a higher level than the slot needs a spellcasting ability check
+ * against 10 + its level. Anything else is unaffected.
+ */
+export function castDispel(enc: Encounter, session: Session, rs: Ruleset, nodeId: string, slot = 3, check?: CheckInput): Session {
   const node = getNode(enc, nodeId);
   if (!node) throw new Error(`No node ${nodeId}`);
   if (!nodeState(session, nodeId).discovered) throw new Error('Players have not found that part');
   const s = clone(session);
-  if (!isMagical(node) || isOpen(s, nodeId) || nodeState(s, nodeId).disarmed) {
-    pushLog(s, 'info', 'dispel-nothing', `Dispel Magic: nothing on ${node.name} to dispel.`, { nodeId });
+  const A = arcanaOf(rs);
+  const level = Math.max(1, Math.min(9, Math.trunc(Number(slot) || 3)));
+  if (node.ward && !wardState(s, nodeId).ended) {
+    const ws = wardOf(s, node);
+    const name = wardName(node, ws);
+    if (node.ward.level > level) {
+      if (!check) throw new Error(`${name} is stronger than a ${ordinal(level)}-${A.level} ${A.dispel}. Roll a ${A.dispelAbility} check (DC ${dispelDc(node.ward)}).`);
+      const result = rs.resolveCheck(check, dispelDc(node.ward));
+      if (!result.success) {
+        pushLog(s, 'failure', 'dispel-failed', `${A.dispel}: the ${name} on ${node.name} holds. ${result.total} vs DC ${result.dc}.`, { nodeId });
+        s.log.at(-1)!.publicText = `${A.dispel}: the ${name} on ${node.name} holds.`;
+        ws.sensed = true;
+        return s;
+      }
+    }
+    endWard(enc, s, rs, node, `${A.dispel}: the ${name} on ${node.name} unravels.`);
     return s;
   }
-  pushLog(s, 'success', 'dispel', `Dispel Magic: the magic on ${node.name} unravels.`, { nodeId });
+  if (!isMagical(node) || isOpen(s, nodeId) || nodeState(s, nodeId).disarmed) {
+    pushLog(s, 'info', 'dispel-nothing', `${A.dispel}: nothing on ${node.name} to dispel.`, { nodeId });
+    return s;
+  }
+  pushLog(s, 'success', 'dispel', `${A.dispel}: the magic on ${node.name} unravels.`, { nodeId });
   logDiscovered(s, rs, onUnlock(enc, s, rs, node));
+  return s;
+}
+
+// ---------------------------------------------------------------- wards (arcana.ts)
+
+const ordinal = (n: number) => (n === 1 ? '1st' : n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+
+function wardOf(s: Session, node: NetNode): WardState {
+  return (st(s, node).ward ??= {});
+}
+
+/** What players call the ward: its name once identified, otherwise its kind. */
+function wardName(node: NetNode, ws: WardState): string {
+  if (!node.ward) return 'ward';
+  if (ws.identified) return node.ward.name;
+  return node.ward.kind === 'glyph' ? 'glyph' : node.ward.kind === 'veil' ? 'illusion' : 'magical seal';
+}
+
+/** Ends a ward for good. A veil ending shows the part it hid. */
+function endWard(enc: Encounter, s: Session, rs: Ruleset, node: NetNode, text: string) {
+  const ws = wardOf(s, node);
+  ws.ended = true;
+  ws.found = true;
+  delete ws.suppressedUntil;
+  pushLog(s, 'success', 'ward-ended', text, { nodeId: node.id });
+  if (node.ward?.kind === 'veil') revealVeiled(enc, s, rs, node);
+}
+
+function revealVeiled(enc: Encounter, s: Session, rs: Ruleset, node: NetNode) {
+  wardOf(s, node).found = true;
+  const ns = st(s, node);
+  if (!ns.discovered && canBeFound(node, s)) {
+    ns.discovered = true;
+    logDiscovered(s, rs, [node]);
+    if (isOpen(s, node.id)) logDiscovered(s, rs, cascadeDiscover(enc, s, node.id));
+  }
+}
+
+/** A glyph goes off: damage, or every alarm rings. Mutates the cloned session. */
+function fireGlyph(enc: Encounter, s: Session, rs: Ruleset, node: NetNode, actor: string | undefined, opts: Opts) {
+  const w = node.ward!;
+  const ws = wardOf(s, node);
+  ws.fired = true;
+  ws.ended = true;
+  ws.found = true;
+  delete ws.suppressedUntil;
+  const effect = w.effect ?? 'damage';
+  if (effect === 'alarm') {
+    pushLog(s, 'warning', 'glyph-alarm', `GLYPH: a ${w.name} on ${node.name} flares. Every alarm rings out.`, { nodeId: node.id });
+    makeNoise(enc, s, rs, actor, opts);
+    addNoise(enc, s, rs, noiseLimit(rs, enc), actor, opts);
+    return;
+  }
+  const dice = parseDice(w.damage);
+  if (effect === 'none' || !dice) {
+    pushLog(s, 'warning', 'glyph', `GLYPH: a ${w.name} on ${node.name} goes off.${w.note ? ` ${w.note}` : ''}`, { nodeId: node.id });
+    return;
+  }
+  const rolls = rollDice(dice.count, dice.die, opts.rng);
+  const dmg = Math.max(0, rolls.reduce((a, b) => a + b, 0) + dice.plus);
+  const save = w.save ? `, DC ${w.dc} ${w.save} save for half` : '';
+  pushLog(s, 'failure', 'glyph', `GLYPH: a ${w.name} on ${node.name} erupts: ${dmg} ${w.damageType ?? ''} damage (${w.damage})${save}.`.replace('  ', ' '), { nodeId: node.id });
+}
+
+/**
+ * A check against a ward.
+ * find: Investigation against the caster's DC locates a glyph or seal on the part, and sees through any veil on the parts just past it.
+ * identify: Arcana against identifyBase + level names the ward.
+ * unravel: Arcana against the caster's DC ends a glyph or veil, or quiets a seal for a while. A glyph botched by 5 or more goes off.
+ */
+export function wardCheck(
+  enc: Encounter,
+  session: Session,
+  rs: Ruleset,
+  nodeId: string,
+  purpose: WardPurpose,
+  check: CheckInput,
+  opts: Opts = {},
+): { session: Session; result: CheckResult | null } {
+  const node = getNode(enc, nodeId);
+  if (!node) throw new Error(`No node ${nodeId}`);
+  if (!nodeState(session, nodeId).discovered) throw new Error('Players have not found that part');
+  const s = clone(session);
+  const A = arcanaOf(rs);
+  const w = node.ward && !wardState(s, nodeId).ended ? node.ward : undefined;
+  if (purpose === 'find') {
+    // Roll against the ward if there is one, else against nothing: players can't tell the difference.
+    const targets: NetNode[] = [];
+    if (w && w.kind !== 'veil') targets.push(node);
+    targets.push(...childrenOf(enc, nodeId).filter((c) => veiled(c, s) && canBeFound(c, s)));
+    let found = 0;
+    let result: CheckResult | null = null;
+    for (const t of targets) {
+      const r = rs.resolveCheck(check, t.ward!.dc);
+      result ??= r;
+      if (!r.success) continue;
+      found++;
+      if (t.ward!.kind === 'veil') {
+        pushLog(s, 'success', 'veil-seen', `The ${t.name} was hidden behind an illusion. You see through it.`, { nodeId: t.id });
+        revealVeiled(enc, s, rs, t);
+      } else {
+        const ws = wardOf(s, t);
+        ws.found = true;
+        pushLog(s, 'warning', 'ward-found', t.ward!.kind === 'glyph' ? `You find a faint glyph worked into ${t.name}.` : `You find the traces of a magical seal on ${t.name}.`, { nodeId: t.id });
+      }
+    }
+    if (!found) pushLog(s, 'info', 'ward-none', `You study ${node.name} closely and find nothing unusual.`, { nodeId });
+    return { session: s, result };
+  }
+  if (!w || !wardKnown(s, nodeId)) throw new Error(`Nothing known on ${node.name} to ${purpose === 'identify' ? 'study' : 'unravel'}. Find it first (Investigation or ${A.detect}).`);
+  const ws = wardOf(s, node);
+  if (purpose === 'identify') {
+    const result = rs.resolveCheck(check, identifyDc(rs, w));
+    if (result.success) {
+      ws.identified = true;
+      const word = w.password ? ' It answers to a command word.' : '';
+      pushLog(s, 'success', 'ward-identified', `You recognise the ${w.kind} on ${node.name}: ${w.name}, ${ordinal(w.level)} ${A.level}${w.school ? ` (${w.school})` : ''}.${word}${w.note ? ` ${w.note}` : ''}`, { nodeId });
+      s.log.at(-1)!.publicText = s.log.at(-1)!.text;
+    } else {
+      pushLog(s, 'info', 'ward-unknown', `The pattern on ${node.name} eludes you. ${result.total} vs DC ${result.dc}.`, { nodeId });
+      s.log.at(-1)!.publicText = `The pattern on ${node.name} eludes you.`;
+    }
+    return { session: s, result };
+  }
+  // unravel
+  if (!wardActive(node, s)) throw new Error(`The ${wardName(node, ws)} on ${node.name} is already quiet.`);
+  const result = rs.resolveCheck(check, w.dc);
+  const name = wardName(node, ws);
+  if (result.success) {
+    if (w.kind === 'seal') {
+      ws.suppressedUntil = s.round + A.suppress.unravel;
+      pushLog(s, 'success', 'ward-suppressed', `You pick apart the ${name} on ${node.name}. It falls quiet for ${A.suppress.unravel} rounds.`, { nodeId });
+    } else {
+      endWard(enc, s, rs, node, `You unravel the ${name} on ${node.name}. It fades harmlessly.`);
+    }
+    s.log.at(-1)!.publicText = s.log.at(-1)!.text;
+  } else {
+    recordFailure(s, check.actor);
+    pushLog(s, 'failure', 'ward-unravel-failed', `The ${name} on ${node.name} resists you. ${result.total} vs DC ${result.dc}.`, { nodeId });
+    s.log.at(-1)!.publicText = `The ${name} on ${node.name} resists you.`;
+    if (w.kind === 'glyph' && result.margin <= -5) fireGlyph(enc, s, rs, node, check.actor, opts);
+  }
+  return { session: s, result };
+}
+
+/**
+ * Speak a command word at a part. The ward's word quiets it for a minute (a glyph lets you pass);
+ * otherwise it is tried as the part's own password, as the 'password' action does.
+ */
+export function speakWard(enc: Encounter, session: Session, rs: Ruleset, nodeId: string, text: string): Session {
+  const node = getNode(enc, nodeId);
+  if (!node) throw new Error(`No node ${nodeId}`);
+  if (!nodeState(session, nodeId).discovered) throw new Error('Players have not found that part');
+  const s = clone(session);
+  const said = text.trim().slice(0, 100);
+  if (node.ward && wardActive(node, s) && wordMatches(node.ward, said)) {
+    const rounds = arcanaOf(rs).suppress.word;
+    const ws = wardOf(s, node);
+    ws.suppressedUntil = s.round + rounds;
+    ws.sensed = true;
+    pushLog(s, 'success', 'ward-word', `The word is right: the ${wardName(node, ws)} on ${node.name} dims and lets you pass for ${rounds} rounds.`, { nodeId });
+  } else if (node.password && !attemptBlock(enc, s, nodeId)) {
+    // Not the ward's word: try it as the part's own key or password.
+    return enterPassword(enc, session, rs, nodeId, said);
+  } else {
+    pushLog(s, 'info', 'ward-word-wrong', `You try a word at ${node.name}. Nothing happens.`, { nodeId });
+  }
+  return s;
+}
+
+/** GM: set a ward's state by hand (found, identified, ended, or suppressed for some rounds). */
+export function gmSetWard(enc: Encounter, session: Session, nodeId: string, patch: Partial<Pick<WardState, 'sensed' | 'found' | 'identified' | 'ended'>> & { suppressRounds?: number }): Session {
+  const node = getNode(enc, nodeId);
+  if (!node?.ward) throw new Error('No ward there');
+  const s = clone(session);
+  const ws = wardOf(s, node);
+  for (const k of ['sensed', 'found', 'identified', 'ended'] as const) if (typeof patch[k] === 'boolean') ws[k] = patch[k];
+  if (typeof patch.suppressRounds === 'number') {
+    if (patch.suppressRounds > 0) ws.suppressedUntil = s.round + Math.min(1000, Math.trunc(patch.suppressRounds));
+    else delete ws.suppressedUntil;
+  }
+  if (node.ward.kind === 'veil' && (ws.found || ws.ended)) {
+    const ns = st(s, node);
+    if (!ns.discovered && canBeFound(node, s) && pathOpen(enc, s, node.id)) ns.discovered = true;
+  }
+  pushLog(s, 'gm', 'gm-ward', `GM: ward on ${node.name} updated.`, { nodeId, gmOnly: true });
   return s;
 }
 
@@ -1283,7 +1536,7 @@ export function needsTreatment(rs: Ruleset, enc: Encounter, session: Session): '
 /** A puzzle that is still barring the part: the check is done (or can only give hints and has given them all). */
 function puzzleWaiting(node: NetNode, ns: NodeState): boolean {
   const p = node.puzzle;
-  if (!p || ns.puzzleSolved || p.mode === 'or') return false;
+  if (!p || ns.puzzleSolved || p.mode === 'or' || p.mode === 'edge') return false;
   if (p.mode === 'and') return !!ns.checkPassed;
   return (ns.hints ?? 0) >= maxHints(p);
 }
@@ -1381,6 +1634,10 @@ const PUZZLE_NAMES: Record<string, string> = {
   statues: 'statues',
   inlay: 'inlay',
   pour: 'urns',
+  ferry: 'ferry',
+  weave: 'lattice',
+  stones: 'stones',
+  tiles: 'seal',
 };
 
 /** What a wrong answer looks and sounds like, per puzzle kind. */
@@ -1404,7 +1661,7 @@ const HINT_TEXT: Record<string, string> = {
 export function puzzleHack(enc: Encounter, session: Session, rs: Ruleset, nodeId: string, check: CheckInput): { session: Session; result: CheckResult } | null {
   const node = getNode(enc, nodeId);
   const p = node?.puzzle;
-  if (!node || !p || p.mode === 'or' || nodeState(session, nodeId).puzzleSolved) return null;
+  if (!node || !p || p.mode === 'or' || p.mode === 'edge' || nodeState(session, nodeId).puzzleSolved) return null;
   const block = attemptBlock(enc, session, nodeId, check.actor);
   if (block) throw new Error(`Cannot attempt ${nodeId}: ${block}`);
   const result = rs.resolveCheck(check, checkDc(enc, session, rs, node, check));
@@ -1447,6 +1704,7 @@ export function solvePuzzle(enc: Encounter, session: Session, rs: Ruleset, nodeI
   const ns = st(s, node);
   const what = PUZZLE_NAMES[p.kind] ?? 'puzzle';
   const who = hackerFor(s, actor);
+  if (p.mode === 'edge') return solveForEdge(s, node, answer, who?.name);
   if (checkAnswer(p, answer)) {
     ns.puzzleSolved = true;
     const opens = p.mode !== 'and' || ns.checkPassed;
@@ -1613,14 +1871,26 @@ export function afterFailedPick(enc: Encounter, session: Session, rs: Ruleset, n
   }
   const curse = lockCurse(rs, enc);
   if (curse === 'mimic') {
+    let ambushed = false;
     if (!s.mimicAwake) {
       s.mimicAwake = true;
+      ambushed = !!s.curseSpotted;
       pushLog(s, 'warning', 'mimic-wakes', 'The keyhole splits into a mouth full of teeth. The lock is a mimic!', { nodeId });
     }
-    pushLog(s, 'failure', 'mimic-bite', `The mimic bites ${name}: +5 to hit, 1d8 + 3 piercing. On a hit, DC 13 Strength save or be stuck fast.`, { nodeId });
+    if (ambushed) pushLog(s, 'info', 'mimic-miss', `${name} saw it coming and snatches their hand back. The mimic bites empty air.`, { nodeId });
+    else pushLog(s, 'failure', 'mimic-bite', `The mimic bites ${name}: +5 to hit, 1d8 + 3 piercing. On a hit, DC 13 Strength save or be stuck fast.`, { nodeId });
   } else if (curse === 'soulbound') {
     const line = WHISPERS[(s.failures + node.tier) % WHISPERS.length]!;
-    pushLog(s, 'warning', 'whisper', `The lock whispers to ${name}: "${line}" DC 13 Wisdom save or be frightened until the end of their next turn.`, { nodeId });
+    pushLog(s, 'warning', 'whisper', `The lock whispers to ${name}: "${line}" DC 13 Wisdom save or be frightened until the end of their next turn${s.curseSpotted ? ' (advantage on the save: they knew it was coming)' : ''}.`, { nodeId });
+  } else if (curse === 'spiteful' && !s.root && result.margin <= (s.curseSpotted ? -10 : -5)) {
+    const back = s.lastOpened ? getNode(enc, s.lastOpened) : undefined;
+    if (back && isOpen(s, back.id)) {
+      const bs = st(s, back);
+      bs.unlocked = false;
+      delete bs.checkPassed;
+      delete s.lastOpened;
+      pushLog(s, 'failure', 'spite', `The lock fights back: ${back.name} springs shut again with a vicious snap.`, { nodeId: back.id });
+    }
   }
   return s;
 }
@@ -1653,7 +1923,7 @@ function openingNotes(enc: Encounter, s: Session, rs: Ruleset) {
   const c = lockCondition(rs, enc);
   if (cond[c]) pushLog(s, 'info', 'condition', cond[c]!);
   const curse = lockCurse(rs, enc);
-  if (curse !== 'none') pushLog(s, 'gm', 'curse', curse === 'mimic' ? 'This lock is a mimic. It wakes on the first failed pick.' : 'This lock is soulbound. It whispers on every failed pick.', { gmOnly: true });
+  if (curse !== 'none') pushLog(s, 'gm', 'curse', curse === 'mimic' ? 'This lock is a mimic. It wakes on the first failed pick.' : curse === 'spiteful' ? 'This lock is spiteful. A pick failed by 5 or more springs the last opened part shut again.' : 'This lock is soulbound. It whispers on every failed pick.', { gmOnly: true });
 }
 
 // ---------------------------------------------------------------- patrols (5e Lockpicking Sim)
@@ -1810,7 +2080,8 @@ export function lockRules(rs: Ruleset): boolean {
  * is open is open.
  */
 export function openWholeLock(enc: Encounter, session: Session, rs: Ruleset): Session {
-  const parts = enc.nodes.filter((n) => (n.type === 'directory' || n.type === 'firewall' || n.type === 'root') && !isOpen(session, n.id));
+  // A part barred by a magical seal stays shut: drawing the bolt does not end the magic.
+  const parts = enc.nodes.filter((n) => (n.type === 'directory' || n.type === 'firewall' || n.type === 'root') && !isOpen(session, n.id) && !wardBars(n, session));
   if (!parts.length) return session;
   const s = clone(session);
   const found: NetNode[] = [];
@@ -1818,7 +2089,8 @@ export function openWholeLock(enc: Encounter, session: Session, rs: Ruleset): Se
     const ns = st(s, n);
     ns.unlocked = true;
     delete ns.decoy;
-    if (!n.hidden || ns.discovered) ns.discovered = true;
+    if ((!n.hidden && !veiled(n, s)) || ns.discovered) ns.discovered = true;
+    if (n.ward?.kind === 'glyph' && wardActive(n, s)) fireGlyph(enc, s, rs, n, undefined, {});
   }
   for (const n of parts) found.push(...cascadeDiscover(enc, s, n.id));
   found.push(...cascadeDiscover(enc, s, entryNode(enc).id));
@@ -1898,5 +2170,332 @@ export function gmSetObjective(enc: Encounter, session: Session, objectiveId: st
   if (done) cur.add(o.id);
   else cur.delete(o.id);
   s.objectivesDone = [...cur];
+  return s;
+}
+
+// ---------------------------------------------------------------- edges (minigames, tells, planning, complications)
+// The same rules and layout as Genesis Terminal (sfhs-public), with lock wording.
+
+function fireStartTraps(enc: Encounter, s: Session, rs: Ruleset, opts: Opts) {
+  for (const t of enc.nodes) {
+    if (isCountermeasure(t.type) && isLive(s, t) && triggerOf(rs, t) === 'start') fireTrap(enc, s, rs, t, undefined, opts);
+  }
+}
+
+function mergeBoost(a: Boost | null | undefined, b: Boost): Boost {
+  if (!a) return { ...b };
+  const out: Boost = { from: `${a.from}, ${b.from}`, bonus: (a.bonus ?? 0) + (b.bonus ?? 0) };
+  if (a.advantage || b.advantage) out.advantage = true;
+  if (a.disadvantage || b.disadvantage) out.disadvantage = true;
+  if (!out.bonus) delete out.bonus;
+  return out;
+}
+
+/** Everything waiting for the next pick on a part: its own edge and any complication. */
+export function pendingBoost(session: Session, nodeId: string): Boost | null {
+  const edge = nodeState(session, nodeId).edge;
+  const next = session.nextCheck ?? null;
+  if (!edge && !next) return null;
+  return next ? mergeBoost(edge, next) : { ...edge! };
+}
+
+export function boostText(b: Boost): string {
+  const parts: string[] = [];
+  if (b.advantage && !b.disadvantage) parts.push('advantage');
+  if (b.disadvantage && !b.advantage) parts.push('disadvantage');
+  if (b.bonus) parts.push(b.bonus > 0 ? `+${b.bonus}` : String(b.bonus));
+  return `${parts.join(' and ') || 'no change'} (${b.from})`;
+}
+
+/** After a pick on a part: its edges and the next-pick complication are used up. */
+export function consumeBoosts(enc: Encounter, session: Session, nodeId: string, used: Boost | null): Session {
+  const b = used;
+  const node = getNode(enc, nodeId);
+  if (!b || !node) return session;
+  const s = clone(session);
+  delete st(s, node).edge;
+  s.nextCheck = null;
+  pushLog(s, 'info', 'edge-used', `EDGE: ${boostText(b)} on that check.`, { nodeId });
+  return s;
+}
+
+/** An edge-mode puzzle: right gives advantage on the next pick; wrong costs nothing but a try. */
+function solveForEdge(s: Session, node: NetNode, answer: unknown, who?: string): Session {
+  const p = node.puzzle!;
+  const ns = st(s, node);
+  const what = PUZZLE_NAMES[p.kind] ?? 'puzzle';
+  if ((ns.puzzleTries ?? 0) >= EDGE_TRIES) throw new Error('The edge on this part is lost');
+  if (checkAnswer(p, answer)) {
+    ns.puzzleSolved = true;
+    ns.edge = mergeBoost(ns.edge, { advantage: true, from: what });
+    pushLog(s, 'success', 'puzzle-edge', `${who ?? 'The picker'} works out the ${what} of ${node.name}. The next pick on it has ${boostText(ns.edge)}.`, { nodeId: node.id });
+    return s;
+  }
+  ns.puzzleTries = (ns.puzzleTries ?? 0) + 1;
+  const left = EDGE_TRIES - ns.puzzleTries;
+  pushLog(s, 'info', 'puzzle-edge-miss', `The ${what} of ${node.name} won't come right. ${left > 0 ? `${left} more tr${left === 1 ? 'y' : 'ies'}.` : 'You give up on it and pick it the hard way.'}`, { nodeId: node.id });
+  return s;
+}
+
+// ---- sound and feel tells
+
+/** What a part's tell sounds like: a false set, a guarding trap, or how hard the pin is. */
+function tellOf(enc: Encounter, s: Session, rs: Ruleset, node: NetNode): string {
+  const guards = trapsGuarding(enc, s, node.id);
+  if (guards.some((t) => t.type === 'fake-shell')) return 'It feels springy, too eager to set. A false set is waiting for you.';
+  if (guards.some((t) => t.type !== 'trace')) return 'Under the click there is a second, smaller tick: something is guarding this part.';
+  const dc = nodeDcNow(enc, s, rs, node);
+  return dc <= 12 ? 'A crisp, clean click. This one will not fight you.' : dc <= 17 ? 'A stiff, gritty drag. It will take care.' : 'Barely a whisper of movement. A hard pin.';
+}
+
+/**
+ * Listen to a part (Wisdom (Perception), DC 5 lower than the pick, once per part).
+ * Success: its tell, and advantage on the next pick of it. Failing by 5 or more: +1 noise.
+ */
+export function listenToPart(enc: Encounter, session: Session, rs: Ruleset, nodeId: string, check: CheckInput, opts: Opts = {}): { session: Session; result: CheckResult } {
+  if (!enc.tells) throw new Error('Tells are off for this lock');
+  const node = getNode(enc, nodeId);
+  if (!node) throw new Error('No such part');
+  const block = attemptBlock(enc, session, nodeId, check.actor);
+  if (block && block !== 'puzzle') throw new Error(`Cannot listen to ${node.name} now: ${block}`);
+  if (nodeState(session, nodeId).listened) throw new Error('You have already listened to that part');
+  const s = clone(session);
+  const ns = st(s, node);
+  ns.listened = true;
+  const result = rs.resolveCheck(check, Math.max(5, checkDc(enc, session, rs, node) - 5));
+  if (result.success) {
+    ns.edge = mergeBoost(ns.edge, { advantage: true, from: 'its tell' });
+    const tell = tellOf(enc, s, rs, node);
+    pushLog(s, 'success', 'tell', `Listening at ${node.name}: ${tell} Advantage on the next pick. ${result.total} vs DC ${result.dc}.`, { nodeId });
+    s.log.at(-1)!.publicText = `Listening at ${node.name}: ${tell} Advantage on the next pick.`;
+  } else {
+    pushLog(s, 'info', 'tell-miss', `Listening at ${node.name}, you hear only your own heartbeat. ${result.total} vs DC ${result.dc}.`, { nodeId });
+    s.log.at(-1)!.publicText = `Listening at ${node.name}, you hear only your own heartbeat.`;
+    if (result.margin <= -5) addNoise(enc, s, rs, 1, check.actor, opts);
+  }
+  return { session: s, result };
+}
+
+// ---- spotting a cursed lock
+
+export const CURSE_DC = 15;
+
+const CURSE_FOUND: Record<string, string> = {
+  none: 'Nothing unnatural about it. It is just a lock.',
+  mimic: 'The keyhole is breathing. This lock is a mimic, and now you know it.',
+  soulbound: 'Cold fingers brush your mind. Something bound in this lock will whisper on every slip.',
+  spiteful: 'The lock is spiteful. Fumble badly and it will spring a part you opened shut again.',
+};
+
+/** Study the lock for a curse (Wisdom (Insight), DC 15). Spotting one first takes away its surprise. */
+export function studyCurse(enc: Encounter, session: Session, rs: Ruleset, check: CheckInput, who: string, opts: Opts = {}): { session: Session; result: CheckResult } {
+  if (session.curseKnown) throw new Error('The party already knows what this lock is');
+  const s = clone(session);
+  const curse = lockCurse(rs, enc);
+  const result = rs.resolveCheck(check, CURSE_DC);
+  const name = who.trim().slice(0, 40) || 'Someone';
+  if (result.success) {
+    s.curseKnown = true;
+    if (curse !== 'none' && !(curse === 'mimic' && s.mimicAwake)) s.curseSpotted = true;
+    pushLog(s, curse === 'none' ? 'info' : 'warning', 'curse-spotted', `${name} studies the lock. ${CURSE_FOUND[curse] ?? CURSE_FOUND.none} ${result.total} vs DC ${result.dc}.`);
+  } else {
+    pushLog(s, 'info', 'curse-unsure', `${name} studies the lock but can't read it. ${result.total} vs DC ${result.dc}.`);
+    if (curse === 'mimic' && !s.mimicAwake && result.margin <= -5) {
+      s.mimicAwake = true;
+      pushLog(s, 'failure', 'mimic-bite', `${name} leans too close. The keyhole splits into a mouth and bites: +5 to hit, 1d8 + 3 piercing.`);
+    }
+  }
+  s.log.at(-1)!.publicText = s.log.at(-1)!.text.replace(/ \d+ vs DC \d+\.$/, '');
+  void opts;
+  return { session: s, result };
+}
+
+// ---- heist planning
+
+export function planningRules(enc: Encounter): { rolls: number; dc: number } | null {
+  const p = enc.planning;
+  if (!p || !(p.rolls > 0)) return null;
+  return { rolls: Math.min(10, Math.floor(p.rolls)), dc: Math.max(1, Math.min(40, Math.floor(p.dc || 12))) };
+}
+
+/** A scouting check before the attempt. Success: 1 intel (2 if it beats the DC by 10). Failing by 5 or more: +1 noise. */
+export function scout(enc: Encounter, session: Session, rs: Ruleset, check: CheckInput, who: string, opts: Opts = {}): { session: Session; result: CheckResult } {
+  const rules = planningRules(enc);
+  if (!rules || !session.planning?.active) throw new Error('There is no planning now');
+  if (session.planning.rollsLeft <= 0) throw new Error('No scouting checks left');
+  const s = clone(session);
+  const p = s.planning!;
+  p.rollsLeft -= 1;
+  const result = rs.resolveCheck(check, rules.dc);
+  const name = who.trim().slice(0, 40) || 'Someone';
+  if (result.success) {
+    const got = result.margin >= 10 ? 2 : 1;
+    p.intel += got;
+    pushLog(s, 'success', 'scout-success', `CASING THE PLACE: ${name} learns ${got === 2 ? 'a great deal' : 'something useful'} (+${got} intel). ${result.total} vs DC ${result.dc}.`);
+  } else if (result.margin <= -5) {
+    pushLog(s, 'failure', 'scout-noticed', `CASING THE PLACE: ${name} is noticed loitering. ${result.total} vs DC ${result.dc}.`);
+    addNoise(enc, s, rs, 1, undefined, opts);
+  } else pushLog(s, 'info', 'scout-nothing', `CASING THE PLACE: ${name} learns nothing new. ${result.total} vs DC ${result.dc}.`);
+  s.log.at(-1)!.publicText = s.log.at(-1)!.text.replace(/ \d+ vs DC \d+\.$/, '');
+  return { session: s, result };
+}
+
+export function revealCandidates(enc: Encounter, session: Session): NetNode[] {
+  return enc.nodes.filter(
+    (n) => !nodeState(session, n.id).discovered && !concealed(n) && !n.membersOnly && !!n.parentId && nodeState(session, n.parentId).discovered,
+  );
+}
+
+/** Spend one intel: map a part, prep it (DC −2, at most −4), a puzzle hint, or an inside tip (advantage). */
+export function spendIntel(enc: Encounter, session: Session, rs: Ruleset, use: IntelUse, nodeId?: string): Session {
+  if (!session.planning?.active) throw new Error('There is no planning now');
+  if (session.planning.intel <= 0) throw new Error('No intel to spend');
+  const s = clone(session);
+  const target = nodeId ? getNode(enc, nodeId) : undefined;
+  if (use !== 'reveal' && (!target || !nodeState(s, target.id).discovered)) throw new Error('Pick a part you know about');
+  switch (use) {
+    case 'reveal': {
+      const next = revealCandidates(enc, s)[0];
+      if (!next) throw new Error('Nothing more to learn from the outside');
+      st(s, next).discovered = true;
+      pushLog(s, 'success', 'intel-reveal', `INTEL: a locksmith's apprentice describes ${next.name}.`, { nodeId: next.id });
+      break;
+    }
+    case 'prep': {
+      const ns = st(s, target!);
+      if (ns.unlocked) throw new Error('That part is already open');
+      if ((ns.dcMod ?? 0) <= -4) throw new Error('That part is as prepared as it gets (DC −4)');
+      ns.dcMod = (ns.dcMod ?? 0) - 2;
+      pushLog(s, 'success', 'intel-prep', `INTEL: you file a pick to fit ${target!.name} (DC ${ns.dcMod}).`, { nodeId: target!.id });
+      break;
+    }
+    case 'hint': {
+      const p = target!.puzzle;
+      const ns = st(s, target!);
+      if (!p || (ns.hints ?? 0) >= maxHints(p)) throw new Error('No hint to learn there');
+      ns.hints = (ns.hints ?? 0) + 1;
+      pushLog(s, 'success', 'intel-hint', `INTEL: an old servant remembers part of ${target!.name}'s puzzle.`, { nodeId: target!.id });
+      break;
+    }
+    case 'edge': {
+      const ns = st(s, target!);
+      if (ns.unlocked) throw new Error('That part is already open');
+      if (ns.edge?.advantage) throw new Error('That part already has an edge');
+      ns.edge = mergeBoost(ns.edge, { advantage: true, from: 'inside tip' });
+      pushLog(s, 'success', 'intel-edge', `INTEL: an inside tip about ${target!.name}: advantage on the first pick.`, { nodeId: target!.id });
+      break;
+    }
+    default:
+      throw new Error('Unknown use of intel');
+  }
+  s.planning!.intel -= 1;
+  void rs;
+  return s;
+}
+
+/** GM: planning is over; the attempt starts (and any patrol starts walking). */
+export function gmStartRun(enc: Encounter, session: Session, rs: Ruleset, opts: Opts = {}): Session {
+  if (!session.planning?.active) throw new Error('The attempt has already started');
+  const s = clone(session);
+  s.planning!.active = false;
+  const left = s.planning!.intel;
+  pushLog(s, 'info', 'run-start', `TO WORK.${left ? ` ${left} intel went unspent.` : ''}`);
+  fireStartTraps(enc, s, rs, opts);
+  return s;
+}
+
+// ---- complications deck
+
+export function deckCards(enc: Encounter): string[] {
+  const chosen = enc.complications?.cards?.length ? new Set(enc.complications.cards) : null;
+  return (chosen ? COMPLICATIONS.filter((c) => chosen.has(c.id)) : defaultDeck(enc.ruleset.id)).map((c) => c.id);
+}
+
+function pickOne<T>(list: T[], opts: Opts): T | undefined {
+  if (!list.length) return undefined;
+  const r = (opts.rng ?? Math.random)();
+  return list[Math.min(list.length - 1, Math.floor(r * list.length))];
+}
+
+function drawComplication(enc: Encounter, s: Session, rs: Ruleset, opts: Opts) {
+  if (!enc.complications) return;
+  s.deck ??= { pile: deckCards(enc), drawn: [] };
+  if (!s.deck.pile.length) s.deck.pile = deckCards(enc);
+  const id = pickOne(s.deck.pile, opts);
+  if (!id) return;
+  s.deck.pile = s.deck.pile.filter((c) => c !== id);
+  const card = COMPLICATIONS.find((c) => c.id === id)!;
+  const now = opts.now ?? Date.now();
+  const lockedKnown = enc.nodes.filter((n) => nodeState(s, n.id).discovered && !nodeState(s, n.id).unlocked && n.type !== 'entry' && !isCountermeasure(n.type));
+  let detail = '';
+  switch (card.effect) {
+    case 'clock-faster': {
+      const walking = s.trace;
+      if (walking && patrolRules(rs) && !walking.paused) {
+        shiftCountdown(rs, enc, walking, -1);
+        if (countdownLeft(walking, now) <= 0) traceFinal(enc, s, rs, opts);
+      } else addNoise(enc, s, rs, 1, undefined, opts);
+      break;
+    }
+    case 'clock-slower': {
+      const c = s.trace;
+      if (c && patrolRules(rs) && !c.paused) shiftCountdown(rs, enc, c, 1);
+      else detail = ' (no clock running: no effect)';
+      break;
+    }
+    case 'disadvantage':
+      s.nextCheck = mergeBoost(s.nextCheck, { disadvantage: true, from: card.title });
+      break;
+    case 'bonus':
+      s.nextCheck = mergeBoost(s.nextCheck, { bonus: 2, from: card.title });
+      break;
+    case 'advantage':
+      s.nextCheck = mergeBoost(s.nextCheck, { advantage: true, from: card.title });
+      break;
+    case 'dc-up':
+    case 'dc-down': {
+      const n = pickOne(lockedKnown, opts);
+      if (n) {
+        const ns = st(s, n);
+        ns.dcMod = (ns.dcMod ?? 0) + (card.effect === 'dc-up' ? 2 : -2);
+        detail = ` (${n.name})`;
+      } else detail = ' (no locked part in sight: no effect)';
+      break;
+    }
+    case 'noise-down':
+      if (s.noise && !s.noiseAlerted) s.noise = Math.max(0, s.noise - 2);
+      break;
+    case 'noise-up':
+      addNoise(enc, s, rs, 2, undefined, opts);
+      break;
+    case 'trap-resets': {
+      const traps = enc.nodes.filter((t) => isCountermeasure(t.type) && t.type !== 'threat' && t.type !== 'trace' && nodeState(s, t.id).disarmed && !nodeState(s, t.id).destroyed);
+      const t = pickOne(traps, opts);
+      if (t) {
+        const ns = st(s, t);
+        ns.disarmed = false;
+        ns.unlocked = false;
+        ns.fired = false;
+        detail = ` (${t.name})`;
+      } else detail = ' (nothing to reset)';
+      break;
+    }
+    case 'lose-hint':
+      for (const n of enc.nodes) {
+        const ns = s.nodes[n.id];
+        if (n.puzzle && ns && !ns.puzzleSolved && (ns.hints ?? 0) > 0) ns.hints! -= 1;
+      }
+      break;
+  }
+  const text = `${card.title}: ${card.text}${detail}`;
+  s.deck.drawn.push({ card: id, round: s.round, text });
+  pushLog(s, 'warning', 'complication', `COMPLICATION. ${text}`);
+}
+
+/** GM: draw a complication now. */
+export function gmDrawComplication(enc: Encounter, session: Session, rs: Ruleset, opts: Opts = {}): Session {
+  if (!enc.complications) throw new Error('This lock has no complications deck');
+  const s = clone(session);
+  drawComplication(enc, s, rs, opts);
   return s;
 }

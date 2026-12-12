@@ -18,11 +18,25 @@
   <a href="deploy/README.md">Self-hosting</a>
 </p>
 
-![The GM's chamber view of the Drowned Shrine demo: the features along the top, memory tiles with two pairs found, the doom clock at 18 rounds and the chronicle on the right](docs/screenshots/chamber.jpg)
+![The GM's chamber view of the Barrow of the Heron King sample in the fen theme: mossy stone features along the top, four warden statues on turning plinths, the doom clock "The Barrow Floods" at 24 rounds, reeds in the mist at the bottom and the chronicle on the right](docs/screenshots/chamber.jpg)
 
 The GM builds a chamber: puzzles, sealed doors, traps, treasure and a doom clock. The party works the puzzles together, at the table on one screen or each from their own device, on a shared board where every move shows up for everyone. Checks earn hints, wrong moves can spring traps or speed the clock, and opening the way on reveals what the GM hid behind it.
 
 > Unofficial fan tool. Not affiliated with or endorsed by Wizards of the Coast. Rules are paraphrased from the 5e SRD 5.1 (CC BY 4.0) plus marked homebrew. Every puzzle design here is original.
+
+## The fen
+
+The whole tool is dressed as a misty marsh at night: black water and drifting fog banks, reeds against the ground mist, bog-wood bars, carved stone buttons and lantern light, with will-o'-wisps drifting past and frogs, bubbling mud and far-off birds now and then (Effects menu; all made in the browser, no image or sound files). The look is original.
+
+- **Start here:** *Tutorial: The Sunken Steps*, a small chamber with a step-by-step coach: memory masks, a hint from a study check, stepping stones, holding back the tide and a riddle door.
+- **Fen chambers:** *The Barrow of the Heron King* (statues, memory tiles, bell pulls, a riddle and a Glyph of Warding on the coffin), *The Lantern Causeway* (mirrors, channels and plates, with the complications deck) and *The Bog Witch's Stilt-House* (scales, pour and fill, shape inlay and a sliding seal, with heist planning) and *The Ferryman's Rest* (the ferry crossing, the reed lattice and the hag's stones).
+- **Fen flourishes:** black water creeps up the foot of the screen as the doom clock runs down, a pool of lantern light follows your pointer over the chamber, solving a puzzle sends ripples across still water, and wisps rise around the victory card.
+- **Fen complications deck:** chambers draw their own cards: the water rises, the mud holds, fog rolls in, the lantern flares, still water, the stone settles, moss falls away, the mechanism resets, damp chalk. Lock cards can be mixed in.
+- **From the lockpicking sim:** wards and arcane checks, sample locks and its tutorial, the How to play page, and the table extras (planning, complications, timing bar, tells, edge puzzles) all work here too.
+
+| Library | Tutorial coach | Player window |
+| --- | --- | --- |
+| ![The Chambers library with the fen chambers, demos and locks and chests](docs/screenshots/library.jpg) | ![The Sunken Steps tutorial with the coach on the right and two masks turned](docs/screenshots/tutorial.jpg) | ![The player window for the tutorial chamber, showing only what the party has found](docs/screenshots/player.jpg) |
 
 ## Chamber puzzles
 
@@ -39,6 +53,9 @@ The GM builds a chamber: puzzles, sealed doors, traps, treasure and a doom clock
 | **Statues** | Turn each statue to face where the verse says. | Religion, History or Insight: a statue's facing shows | Nothing but time |
 | **Shape inlay** | Turn and fit carved pieces into a recess with no gap and nothing left over. | Investigation: a piece's place is marked | Nothing but time |
 | **Pour and fill** | Pour between urns of fixed sizes to offer an exact measure on the altar. | Investigation or Medicine: the next pours are worked out | A failed attempt and a trap |
+| **Ferry crossing** | Get everything over the water in a small punt, never leaving the wrong two alone together. | Investigation or Survival: the next crossing is worked out | Everything is fished back to the start |
+| **Reed lattice** | Push reeds through a woven screen so each row and column matches its knots; a picture appears. | Investigation or Perception: a reed is shown | Nothing but time |
+| **Hag's stones** | Beat a guardian who never errs at a take-away game of stones. | Investigation or Insight: the winning take is seen | The doom clock loses a round |
 | **Riddles** | Speak the answer. Several answers can be accepted. | Letters are revealed | A failed attempt |
 
 Every layout the editor deals is checked to be solvable, and the GM can resize it, re-deal it, change what a wrong move costs, and reset a board mid-game. Players never receive face-down tiles, safe plates or answers; the GM sees the solution drawn faintly on the board. The lockpicking sim's lock puzzles (runes, rings, sigils, elemental keys, dials, warded keyways, lever tumblers) are all here too, for doors and chests in the same chamber. See [docs/puzzles.md](docs/puzzles.md).
@@ -49,15 +66,19 @@ The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceil
 
 | Channels | Pressure plates | Mirrors |
 | --- | --- | --- |
-| ![Channel stones with water running through the first stones from the source](docs/screenshots/board-channels.jpg) | ![A floor of glyph plates with the party two plates in](docs/screenshots/board-plates.jpg) | ![A sunbeam reflecting off mirrors and lighting one gem](docs/screenshots/board-mirrors.jpg) |
+| ![Channel stones between the source and the basin](docs/screenshots/board-channels.jpg) | ![A floor of glyph plates, with the GM's safe path marked](docs/screenshots/board-plates.jpg) | ![A sunbeam reflecting off mirrors toward the gems](docs/screenshots/board-mirrors.jpg) |
 | **Echo chimes** | **Sliding mural** | **Bell pulls** |
 | ![Four chimes with the round counter](docs/screenshots/board-chimes.jpg) | ![A shuffled mural of a drowned moon](docs/screenshots/board-mural.jpg) | ![Seven bells in a ring, some ringing](docs/screenshots/board-bells.jpg) |
 | **Scales** | **Shape inlay** | **Pour and fill** |
-| ![A balance scale tilted, with relics on the pan and their known weights](docs/screenshots/board-scales.jpg) | ![A stone recess with carved pieces partly fitted](docs/screenshots/board-inlay.jpg) | ![Three urns of different sizes with water levels and the altar](docs/screenshots/board-pour.jpg) |
+| ![A balance scale with relics on the shelf](docs/screenshots/board-scales.jpg) | ![A stone recess with carved pieces beside it](docs/screenshots/board-inlay.jpg) | ![Urns of different sizes and the altar](docs/screenshots/board-pour.jpg) |
+| **Ferry crossing** | **Reed lattice** | **Hag's stones** |
+| ![A punt between two banks with one passenger aboard, and the pairs that must not be left together](docs/screenshots/board-ferry.jpg) | ![A woven reed grid with number knots along the top and side and a few reeds pushed through](docs/screenshots/board-weave.jpg) | ![Three piles of stones on a table](docs/screenshots/board-stones.jpg) |
+| **Memory tiles** | **Statues** | **Victory** |
+| ![Memory tiles face down](docs/screenshots/board-memory.jpg) | ![Four statues on turning plinths](docs/screenshots/board-statues.jpg) | ![The victory card with the tutorial's rewards](docs/screenshots/victory.jpg) |
 
 | Player window | Chamber editor |
 | --- | --- |
-| ![The player window: memory tiles face down except those turned, with no answers](docs/screenshots/player.jpg) | ![The chamber editor with the Glyph Floor selected and its puzzle options](docs/screenshots/editor.jpg) |
+| ![The player window for the tutorial chamber](docs/screenshots/player.jpg) | ![The chamber editor with the Lantern Causeway's Safe Stones selected](docs/screenshots/editor.jpg) |
 | **Victory** | |
 | ![The victory card with the lore and loot revealed](docs/screenshots/victory.jpg) | |
 

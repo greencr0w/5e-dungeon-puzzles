@@ -43,7 +43,11 @@ export type Cue =
   | 'dialClick'
   | 'keyCut'
   | 'leverLift'
-  | 'detector';
+  | 'detector'
+  | 'frog'
+  | 'bubble'
+  | 'marshBird'
+  | 'wisp';
 
 export const CUES: Cue[] = [
   'pinSet',
@@ -81,6 +85,10 @@ export const CUES: Cue[] = [
   'keyCut',
   'leverLift',
   'detector',
+  'frog',
+  'bubble',
+  'marshBird',
+  'wisp',
 ];
 
 let ctx: AudioContext | null = null;
@@ -324,6 +332,32 @@ export function play(cue: Cue) {
       tone(a, 140 + r() * 40, 0, 0.6, 'sawtooth', 0.025, 110, 0.1);
       hiss(a, 0, 0.6, 0.03, 'bandpass', 700, 8, 0.1, 500);
       break;
+    case 'frog': {
+      // A few frogs out in the reeds: short throaty croaks, each a quick falling buzz.
+      const n = 2 + Math.floor(r() * 3);
+      for (let i = 0; i < n; i++) {
+        const t = i * (0.22 + r() * 0.12);
+        const f = 180 + r() * 60;
+        tone(a, f, t, 0.11, 'sawtooth', 0.018, f * 0.7, 0.01);
+        hiss(a, t, 0.1, 0.012, 'bandpass', f * 3, 6, 0.01);
+      }
+      break;
+    }
+    case 'bubble':
+      // Marsh gas rising through the mud: a low gloop or two.
+      tone(a, 120 + r() * 40, 0, 0.18, 'sine', 0.05, 320, 0.01);
+      tone(a, 160 + r() * 40, 0.25 + r() * 0.2, 0.14, 'sine', 0.03, 380, 0.01);
+      break;
+    case 'marshBird':
+      // A wading bird far off across the water: a hoarse, falling call.
+      tone(a, 900 + r() * 150, 0, 0.5, 'triangle', 0.012, 520, 0.05);
+      hiss(a, 0, 0.45, 0.008, 'bandpass', 1400, 4, 0.05, 900);
+      tone(a, 850, 0.7, 0.35, 'triangle', 0.008, 600, 0.05);
+      break;
+    case 'wisp':
+      // A pale light passing: a faint glassy shimmer.
+      [1568, 2093, 2637].forEach((f, i) => tone(a, f * (1 + (r() - 0.5) * 0.01), i * 0.09, 1.1, 'sine', 0.008, undefined, 0.2));
+      break;
     case 'distantBell':
       bellStrike(a, 0, 150 + r() * 40, 0.025, 2.4);
       break;
@@ -411,13 +445,30 @@ export function playFor(events: string[], opts: { quill?: boolean } = {}) {
 
 /** Which sound a log event makes, if any. */
 export function cueFor(event: string): Cue | null {
+  if (event === 'ferry-lost') return 'growl';
+  if (event === 'stones-lost') return 'fizzle';
+  if (event === 'stones-take') return 'dialClick';
   if (event === 'mimic-wakes' || event === 'mimic-bite') return 'bite';
   if (event === 'backlash') return 'backlash';
   if (event === 'victory') return 'victory';
   if (event === 'watch-alerted') return 'horn';
   if (event === 'whisper') return 'whisper';
   if (event === 'lock-treated') return 'thaw';
-  if (event === 'puzzle-wrong') return 'fizzle';
+  if (event === 'puzzle-wrong' || event === 'puzzle-edge-miss') return 'fizzle';
+  if (event === 'puzzle-edge') return 'magic';
+  if (event === 'tell' || event === 'tell-miss') return 'dialClick';
+  if (event === 'curse-spotted') return 'whisper';
+  if (event === 'spite') return 'grind';
+  if (event === 'mimic-miss') return 'splinter';
+  if (event === 'complication') return 'toll';
+  if (event === 'scout-noticed') return 'bell';
+  if (event === 'scout-success' || event.startsWith('intel-')) return 'quill';
+  if (event === 'run-start') return 'keyring';
+  if (event === 'puzzle-wrong' || event === 'dispel-failed' || event === 'ward-unravel-failed') return 'fizzle';
+  if (event === 'glyph') return 'trap';
+  if (event === 'glyph-alarm') return 'bell';
+  if (event === 'ward-ended' || event === 'ward-suppressed' || event === 'ward-word' || event === 'veil-seen') return 'magic';
+  if (event === 'ward-found' || event === 'ward-identified') return 'runeTouch';
   if (event === 'puzzle-solved') return 'magic';
   if (event === 'puzzle-hint') return 'runeTouch';
   if (event === 'puzzle-check') return 'pinSet';

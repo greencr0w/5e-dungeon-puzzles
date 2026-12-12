@@ -1,0 +1,290 @@
+/* ------------------------------------------------------------------
+   Fen theme: a misty marsh of black water, bog wood and carved stone,
+   lit by lanterns, with fog rolling over it. Loaded after styles.css
+   so it wins. Original art: the reeds are drawn by scripts/reeds.py
+   (src/app/marsh/reeds.svg), the textures are SVG noise, no images.
+   ------------------------------------------------------------------ */
+:root {
+  --bg: #070b08;
+  --panel: #0c120d;
+  --ink: #d3d8c1;
+  --dim: #828a72;
+  --line: #2b3628;
+  /* Lantern light: the one warm colour in the fen. */
+  --torch: #e9a84e;
+  --lantern-glow: rgba(233, 168, 78, 0.28);
+  /* Moss-bronze for trim, pale wisp-green for magic and success. */
+  --bronze: #8c9a5b;
+  --verdigris: #8fcfae;
+  --wisp: #bfe9d0;
+  /* Carved stone: grey-green, cold. */
+  --stone-hi: #4c5548;
+  --stone: #2f362d;
+  --stone-lo: #1a1f19;
+  /* Bog wood: near-black, faintly olive. */
+  --wood: #151a12;
+  --wood-hi: #232a1d;
+  --carved: 'Uncial Antiqua', 'Cinzel', Georgia, serif;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='60'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.006 0.32' numOctaves='3' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0.55 0 0 0 0 0.6 0 0 0 0 0.45 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='240' height='60' filter='url(%23g)'/%3E%3C/svg%3E");
+  --stone-tex: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 0.75 0 0 0 0 0.8 0 0 0 0 0.7 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23s)'/%3E%3C/svg%3E");
+  --rivet: radial-gradient(circle at 35% 35%, #9aa486 0 1px, #2c3428 2px, transparent 2.5px);
+}
+
+/* ---- The fen at night: sky, far lantern, fog banks, reeds ---- */
+body {
+  background:
+    radial-gradient(ellipse 50% 32% at 12% 4%, rgba(233, 168, 78, 0.09), transparent 70%),
+    linear-gradient(180deg, #0b120f 0%, #070b08 45%, #060a07 100%);
+  background-attachment: fixed;
+}
+.fen { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.app > header, .app > main, .app > footer { position: relative; z-index: 1; }
+/* A lantern far off across the water. */
+.fen__glow { position: absolute; inset: 0; background: radial-gradient(ellipse 30% 22% at 8% 0%, rgba(233, 168, 78, 0.10), transparent 70%); }
+/* Fog banks drifting at different speeds. */
+.fen__fog { position: absolute; left: -30%; right: -30%; }
+.fen__fog--far {
+  top: 5%; height: 80%;
+  background:
+    radial-gradient(ellipse 22% 26% at 18% 62%, rgba(178, 200, 182, 0.15), transparent 70%),
+    radial-gradient(ellipse 30% 20% at 60% 38%, rgba(178, 200, 182, 0.12), transparent 70%),
+    radial-gradient(ellipse 20% 24% at 88% 72%, rgba(178, 200, 182, 0.12), transparent 70%);
+  animation: fen-drift 90s linear infinite alternate;
+}
+.fen__fog--near {
+  bottom: 0; height: 45%;
+  background:
+    radial-gradient(ellipse 26% 40% at 30% 90%, rgba(178, 200, 182, 0.12), transparent 70%),
+    radial-gradient(ellipse 34% 36% at 76% 95%, rgba(178, 200, 182, 0.11), transparent 70%);
+  animation: fen-drift 60s linear infinite alternate-reverse;
+}
+/* Reeds and a far shore, black against the ground mist. */
+.fen__reeds {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 260px;
+  background:
+    url('./marsh/reeds.svg') bottom / 100% 220px no-repeat,
+    radial-gradient(ellipse 75% 70% at 50% 100%, rgba(150, 178, 158, 0.24), transparent 75%);
+  animation: fen-breathe 14s ease-in-out infinite alternate;
+}
+@keyframes fen-drift { from { transform: translateX(-7%); } to { transform: translateX(7%); } }
+@keyframes fen-breathe { from { opacity: 0.8; } to { opacity: 1; } }
+body.reduce-motion .fen * { animation: none; }
+/* Full-screen work views keep their own floors; the fen shows on open pages (library, help, sign in). */
+
+/* Let the fen show through the big open screens. */
+.app, main, .screen { background: transparent; }
+
+/* ---- Lettering: carved headings, lantern-lit brand ---- */
+h1, .brand { font-family: var(--carved); font-weight: 400; letter-spacing: 0.02em; }
+h1 { color: #dfe6cf; text-shadow: 0 0 18px rgba(143, 207, 174, 0.18), 0 2px 0 #000; }
+h2, h3 { color: #d9e0c6; }
+.glow { text-shadow: 0 0 14px var(--lantern-glow), 0 2px 0 #000; }
+.brand { color: var(--torch); text-shadow: 0 0 14px rgba(233, 168, 78, 0.45), 0 2px 0 #000; }
+.brand::before, .brand::after { content: none; }
+.brand small { font-family: var(--chronicle); }
+a, .link { color: var(--verdigris); }
+.link { color: var(--torch); }
+
+/* ---- Bog wood: the title bar, toolbars and side ledger ---- */
+.topbar {
+  background: var(--grain), linear-gradient(180deg, var(--wood-hi) 0%, var(--wood) 100%);
+  border-bottom: 3px double #3a4630;
+  box-shadow: 0 2px 0 #000, 0 8px 18px rgba(0, 0, 0, 0.7);
+}
+.toolbar {
+  background: var(--grain), linear-gradient(180deg, #121810, #0a0e09);
+  box-shadow: inset 0 1px 0 rgba(200, 230, 190, 0.04), 0 1px 0 var(--iron);
+}
+.side {
+  background: var(--grain), #0b100b;
+  border-image: linear-gradient(180deg, #232c1e, #0f150e) 1;
+}
+
+/* ---- Carved stone: buttons, chips, cards ---- */
+.btn, .chip, .counter, .net-node, .hacker, .list--cards li, .banner {
+  background-image: var(--rivet), var(--rivet), var(--rivet), var(--rivet), var(--stone-tex), linear-gradient(180deg, #252b23 0%, #161a15 100%);
+  background-size: 8px 8px, 8px 8px, 8px 8px, 8px 8px, 160px 160px, auto;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, no-repeat;
+}
+.btn {
+  color: #d7dcc6; border-color: var(--stone); border-top-color: var(--stone-hi); border-bottom-color: #000;
+  text-shadow: 0 1px 0 #000;
+}
+.btn:hover:not(:disabled), .btn:focus-visible { border-color: var(--bronze); color: #f1f3e4; box-shadow: inset 0 0 0 1px rgba(233, 168, 78, 0.3), 0 0 12px rgba(233, 168, 78, 0.18); }
+/* The lantern button: warm light behind horn panes. */
+.btn--primary, .chip--good {
+  background-image: var(--rivet), var(--rivet), var(--rivet), var(--rivet), var(--stone-tex), linear-gradient(180deg, #e7b263 0%, #b5772f 55%, #8a5520 100%);
+  color: #1b1206; border-color: #5a3a14; border-top-color: #f4cf8c; text-shadow: 0 1px 0 rgba(255, 230, 180, 0.35);
+}
+.btn--primary:hover:not(:disabled) {
+  background-image: var(--rivet), var(--rivet), var(--rivet), var(--rivet), var(--stone-tex), linear-gradient(180deg, #f2c171 0%, #c48337 55%, #94601f 100%);
+  color: #120b03; box-shadow: 0 0 16px rgba(233, 168, 78, 0.45);
+}
+.chip--good { color: #1b1206; }
+.list--cards li { border-color: var(--stone); }
+.list--cards li:hover { border-color: #47523f; }
+.feature-tag { border-color: #34402f; color: #a9b296; background: rgba(10, 16, 10, 0.6); }
+
+/* Inputs: dark water in a stone rim. */
+input, select, textarea { background-color: #060a07; border-color: var(--stone); border-top-color: #000; color: var(--ink); }
+input:focus, select:focus, textarea:focus { border-color: var(--bronze); outline: none; box-shadow: 0 0 0 1px rgba(143, 207, 174, 0.25); }
+select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%238c9a5b'/%3E%3C/svg%3E"); }
+details.panel summary::before { content: '❧'; }
+
+/* Chronicle: damp vellum lines. */
+.terminal, .terminal::before { background-color: #090d09; }
+
+/* ---- Chamber stage: flagstones in standing water ---- */
+.chamber {
+  background:
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(233, 168, 78, 0.06), transparent 70%),
+    radial-gradient(ellipse at 50% 100%, rgba(40, 70, 55, 0.22), transparent 60%);
+}
+.feature { background: var(--stone-tex), linear-gradient(180deg, #20261e, #131712); border-color: var(--stone); }
+.feature.is-on { border-color: var(--torch); box-shadow: 0 0 0 1px var(--torch), 0 0 16px rgba(233, 168, 78, 0.3); }
+.feature.is-open .icon, .feature.is-open .feature__state { color: var(--verdigris); }
+.tile { background: var(--stone-tex), linear-gradient(160deg, #2b3229, #141813); border-color: #3a4436; color: #d9e2c3; }
+.tile.is-up { background: var(--stone-tex), linear-gradient(160deg, #3a3c2a, #1b1c13); border-color: var(--torch); }
+.tile.is-matched { background: var(--stone-tex), linear-gradient(160deg, #1c3329, #0e1a14); border-color: var(--verdigris); color: var(--wisp); }
+
+/* ---- The lantern in the title bar (was the vigil candle) ---- */
+.vigil__halo { fill: rgba(233, 168, 78, 0.22); }
+.vigil__flame { fill: var(--torch); transform-origin: 9px 18px; }
+.vigil__lantern { width: 14px; height: 24px; }
+
+/* ---- Atmosphere: fog banks and will-o'-wisps ---- */
+.atmo--fog { animation: atmo-glow 6s ease-in-out both; }
+.atmo--fog .atmo__mote {
+  border-radius: 50%; box-shadow: none; height: auto !important; aspect-ratio: 3 / 1;
+  background: radial-gradient(ellipse at center, rgba(190, 210, 192, 0.16), transparent 70%);
+  animation-name: atmo-fog-roll; animation-timing-function: ease-in-out;
+}
+@keyframes atmo-fog-roll {
+  0% { transform: translateX(-30vw); opacity: 0; }
+  30% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: translateX(30vw); opacity: 0; }
+}
+.atmo--wisp .atmo__mote {
+  border-radius: 50%; background: radial-gradient(circle, #f2fff6 0 20%, rgba(191, 233, 208, 0.85) 35%, rgba(143, 207, 174, 0) 70%);
+  box-shadow: 0 0 18px 6px rgba(143, 207, 174, 0.35), 0 0 46px 14px rgba(143, 207, 174, 0.12);
+  animation-name: atmo-wisp; animation-timing-function: ease-in-out;
+}
+@keyframes atmo-wisp {
+  0% { transform: translate(0, 0); opacity: 0; }
+  15% { opacity: 0.9; }
+  30% { transform: translate(calc(var(--drift) * 1.5), -18px); }
+  50% { transform: translate(calc(var(--drift) * 3), 6px); opacity: 0.55; }
+  70% { transform: translate(calc(var(--drift) * 4.5), -14px); opacity: 0.85; }
+  100% { transform: translate(calc(var(--drift) * 6), 0); opacity: 0; }
+}
+/* Magic and the way opening: pale wisp-light, not torch-light. */
+.atmo--arcane { background: radial-gradient(circle at 50% 50%, rgba(143, 207, 174, 0.14), transparent 55%); }
+.atmo__runes circle { stroke: rgba(143, 207, 174, 0.45); }
+.atmo__runes path { stroke: rgba(191, 233, 208, 0.8); }
+.atmo--gust { background: radial-gradient(ellipse at 50% 45%, transparent 35%, rgba(4, 8, 6, 0.8) 100%); }
+.atmo__mote { background: rgba(200, 215, 190, 0.5); box-shadow: 0 0 3px rgba(143, 207, 174, 0.35); }
+
+/* Victory: the lantern swells. */
+.atmo--glow { background: radial-gradient(ellipse at 50% 55%, rgba(233, 168, 78, 0.24), transparent 60%); }
+
+/* ---- Ferry crossing: two banks and the black water between ---- */
+.board-ferry { display: grid; grid-template-columns: 1fr 1.3fr 1fr; gap: 0; min-height: 210px; max-width: 760px; width: 100%; justify-self: center; border: 2px solid var(--stone); }
+.ferry__bank { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.6rem; background: var(--stone-tex), linear-gradient(180deg, #2a2f1c, #1a1e12); }
+.ferry__bank--far { align-items: flex-end; }
+.ferry__label { font-family: var(--mono); font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); }
+.ferry__water {
+  position: relative; display: grid; align-items: center; overflow: hidden;
+  background: repeating-linear-gradient(170deg, rgba(143, 207, 174, 0.05) 0 2px, transparent 2px 14px), linear-gradient(180deg, #0b1611, #050a08);
+}
+.ferry__water::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 40% 30% at 50% 50%, rgba(178, 200, 182, 0.12), transparent 70%); animation: fen-drift 18s ease-in-out infinite alternate; pointer-events: none; }
+.ferry__punt {
+  position: relative; z-index: 1; justify-self: start; margin: 0 0.4rem; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; min-width: 7rem; padding: 0.45rem 0.6rem;
+  background: var(--grain), linear-gradient(180deg, #3a3020, #1f190f); border: 2px solid #4b3d25; border-radius: 0 0 40% 40% / 0 0 60% 60% !important;
+  transition: transform 0.6s cubic-bezier(0.4, 0.1, 0.3, 1); box-shadow: 0 6px 10px rgba(0, 0, 0, 0.6), 0 0 18px rgba(233, 168, 78, 0.15);
+}
+.ferry__punt.is-far { justify-self: end; }
+.ferry__man { color: var(--torch); font-size: 1.1rem; }
+.ferry__item { font: inherit; font-size: 0.85rem; padding: 0.2rem 0.5rem; background: rgba(10, 16, 10, 0.75); color: var(--ink); border: 1px solid #3d4a35; cursor: pointer; }
+.ferry__item:not(:disabled):hover { border-color: var(--torch); }
+.ferry__item:disabled { cursor: default; opacity: 0.75; }
+.ferry__item--aboard { border-color: var(--torch); }
+.ferry__rules { list-style: none; display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; justify-content: center; padding: 0; margin: 0.2rem 0 0; color: #e8a08f; font-size: 0.9rem; font-style: italic; }
+
+/* ---- Reed lattice ---- */
+.board-weave { display: grid; gap: 3px; justify-self: center; align-items: end; padding: 0.6rem; background: var(--grain), #10140c; border: 3px solid #3a4630; }
+.weave__clue { font-family: var(--mono); font-size: 0.82rem; color: #c8cfa8; }
+.weave__clue--col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; line-height: 1.1; }
+.weave__clue--row { text-align: right; padding-right: 0.4rem; align-self: center; white-space: nowrap; }
+.reed {
+  width: 2.4rem; height: 2.4rem; padding: 0; cursor: pointer; position: relative;
+  background: repeating-linear-gradient(90deg, #2c331f 0 3px, #222817 3px 6px); border: 1px solid #141810;
+}
+.reed--1 { background: linear-gradient(90deg, #6d7a3c, #c6c27a 45%, #7c8546); box-shadow: inset 0 0 0 2px #2f3618, 0 0 8px rgba(198, 194, 122, 0.3); }
+.reed--2::after { content: '✕'; position: absolute; inset: 0; display: grid; place-items: center; color: #5e6a4c; font-size: 0.9rem; }
+.reed.is-known { outline: 2px dashed var(--verdigris); outline-offset: -3px; cursor: default; }
+.reed.is-ghost:not(.reed--1)::before { content: ''; position: absolute; inset: 35%; background: rgba(143, 207, 174, 0.22); }
+.reed:not(:disabled):hover { border-color: var(--torch); }
+
+/* ---- Hag's stones ---- */
+.board-stones { display: flex; gap: 1.6rem; justify-content: center; flex-wrap: wrap; padding: 0.8rem; background: var(--grain), linear-gradient(180deg, #2a2216, #17130c); border: 3px solid #3d3220; }
+.stone-pile { display: grid; justify-items: center; gap: 0.4rem; }
+.stone-pile__label { font-family: var(--mono); font-size: 0.78rem; color: var(--dim); letter-spacing: 0.1em; text-transform: uppercase; }
+.stone-pile__stones { display: flex; flex-direction: column-reverse; gap: 4px; min-height: 2rem; }
+.pebble {
+  width: 3.1rem; height: 1.25rem; padding: 0; cursor: pointer; border-radius: 50% !important;
+  background: radial-gradient(ellipse at 35% 30%, #a7ad98, #5d6352 60%, #33372c); border: 1px solid #1d2019; box-shadow: 0 2px 3px rgba(0, 0, 0, 0.6);
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.pebble:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 0 10px rgba(233, 168, 78, 0.45); }
+.pebble.is-picked { transform: translateX(10px); box-shadow: 0 0 12px rgba(233, 168, 78, 0.7); background: radial-gradient(ellipse at 35% 30%, #e8d6a2, #a08a52 60%, #5c4a26); }
+.pebble:disabled { cursor: default; }
+
+/* ---- Carry the lantern: warm light follows the pointer over the chamber ---- */
+.chamber {
+  background:
+    radial-gradient(circle 260px at var(--lx, 50%) var(--ly, -400px), rgba(233, 168, 78, 0.09), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 0%, rgba(233, 168, 78, 0.05), transparent 70%),
+    radial-gradient(ellipse at 50% 100%, rgba(40, 70, 55, 0.22), transparent 60%);
+}
+
+/* ---- The fen rises: black water at the foot of the screen as the doom clock runs down ---- */
+.fen-flood {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; pointer-events: none;
+  background: linear-gradient(180deg, rgba(20, 40, 30, 0.35), rgba(4, 10, 7, 0.55));
+  border-top: 1px solid rgba(143, 207, 174, 0.25);
+  transition: height 1.2s ease-in-out;
+}
+.fen-flood.is-high { border-top-color: rgba(233, 120, 90, 0.35); }
+.fen-flood__waves {
+  position: absolute; left: -50%; right: -50%; top: -6px; height: 12px;
+  background: repeating-radial-gradient(ellipse 30px 6px at 50% 100%, rgba(143, 207, 174, 0.18) 0 2px, transparent 3px 30px);
+  animation: fen-wave 9s linear infinite;
+}
+@keyframes fen-wave { from { transform: translateX(0); } to { transform: translateX(120px); } }
+body.reduce-motion .fen-flood__waves { animation: none; }
+
+/* ---- A puzzle solved: rings spread across still water ---- */
+.atmo--ripple .atmo__mote {
+  margin: -40px 0 0 -40px; border-radius: 50% !important; background: none; height: 80px !important; width: 80px !important;
+  border: 2px solid rgba(191, 233, 208, 0.55); box-shadow: 0 0 14px rgba(143, 207, 174, 0.35), inset 0 0 10px rgba(143, 207, 174, 0.25);
+  animation-name: atmo-ripple; animation-timing-function: ease-out; animation-duration: 1.4s !important;
+}
+@keyframes atmo-ripple { 0% { transform: scale(0.2); opacity: 0; } 15% { opacity: 1; } 100% { transform: scale(9, 3.5); opacity: 0; } }
+
+/* ---- Victory: wisps rise around the card and the lanterns kindle ---- */
+.victory::before, .victory::after {
+  content: ''; position: absolute; width: 10px; height: 10px; border-radius: 50% !important; pointer-events: none;
+  background: radial-gradient(circle, #f2fff6 0 25%, rgba(191, 233, 208, 0.7) 40%, transparent 70%);
+  box-shadow: 0 0 22px 8px rgba(143, 207, 174, 0.35);
+  animation: victory-wisp 6s ease-in-out infinite;
+}
+.victory::before { left: 30%; bottom: 20%; }
+.victory::after { right: 28%; bottom: 25%; animation-delay: -3s; }
+@keyframes victory-wisp {
+  0% { transform: translate(0, 0); opacity: 0; } 20% { opacity: 1; }
+  50% { transform: translate(-30px, -180px); } 80% { opacity: 0.8; }
+  100% { transform: translate(20px, -380px); opacity: 0; }
+}
+body.reduce-motion .victory::before, body.reduce-motion .victory::after { display: none; }
+.victory__card { background: var(--stone-tex), radial-gradient(ellipse at 50% 0%, #e6e8cf, #c9cfaf 70%); box-shadow: inset 0 0 40px rgba(77, 102, 48, 0.4), 0 0 70px rgba(233, 168, 78, 0.45), 0 0 140px rgba(143, 207, 174, 0.18), 0 10px 30px rgba(0, 0, 0, 0.7); }
