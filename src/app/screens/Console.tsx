@@ -10,6 +10,7 @@ import { NetworkMap } from '../components/NetworkMap';
 import type { MapItem } from '../components/NetworkMap';
 import { LockFace } from '../components/LockFace';
 import { FenFlood } from '../components/FenFlood';
+import { PatrolLantern } from '../components/PatrolLantern';
 import { ChamberStage } from '../components/ChamberStage';
 import { PuzzlePanel } from '../components/PuzzlePanel';
 import { ClickRhythm, DeckPanel, PlanningPanel } from '../components/Extras';
@@ -203,6 +204,7 @@ export function Console({
     <SecretRolls.Provider value={view.secretRolls && !gm}>
     <div className={`screen ${gm ? 'screen--run' : 'screen--play'}`}>
       {view.patrol?.doom && view.trace && !view.complete && <FenFlood clock={view.trace} now={now} />}
+      {view.patrol && !view.patrol.doom && view.trace && !view.complete && <PatrolLantern clock={view.trace} now={now} />}
       <div className="toolbar">
         {!gm && <strong>{view.encounterName}</strong>}
         <span className="chip">Round {view.round}</span>
