@@ -8,3 +8,5 @@ export * from './format';
 export * from './actions';
 export * from './puzzle';
 export * from './boards';
+export * from './complications';
+export * from './arcana';

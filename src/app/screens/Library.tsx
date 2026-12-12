@@ -3,7 +3,8 @@ import { createEncounter, exportLibrary } from '../../engine';
 import type { Encounter } from '../../engine';
 import { RULESETS, findRuleset } from '../../rulesets';
 import { go } from '../hooks';
-import { demoChamber, demoEncounter, demoVault } from '../sample';
+import { demoChamber, demoEncounter, demoVault, heistEncounter, wardedDemoEncounter } from '../sample';
+import { Samples } from '../components/Samples';
 import { deleteRemote } from '../session-store';
 import { deleteEncounter, download, importEncounters, lastExport, markExported, saveEncounter } from '../storage';
 
@@ -90,6 +91,28 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
           >
             Demo lock
           </button>
+          <button
+            className="btn"
+            title="A wizard's coffer with an Arcane Lock, a Glyph of Warding, an Alarm and an illusion"
+            onClick={() => {
+              const enc = wardedDemoEncounter(findRuleset(rulesetId)!);
+              saveEncounter(enc);
+              go(`edit/${enc.id}`);
+            }}
+          >
+            Warded demo
+          </button>
+          <button
+            className="btn"
+            title="A heist with planning, complications, tells, the timing bar and edge puzzles"
+            onClick={() => {
+              const enc = heistEncounter(findRuleset(rulesetId)!);
+              saveEncounter(enc);
+              go(`edit/${enc.id}`);
+            }}
+          >
+            Demo heist
+          </button>
           <button className="btn" onClick={() => file.current?.click()}>
             Import
           </button>
@@ -115,7 +138,7 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
           />
         </div>
         {encounters.length === 0 ? (
-          <p className="hint">No locks yet. Make a new one, or import a file.</p>
+          <p className="hint">No locks yet. Start the tutorial below, try a sample lock, make a new one, or import a file.</p>
         ) : (
           <ul className="list list--cards">
             {encounters.map((e) => {
@@ -150,6 +173,7 @@ export function Library({ encounters }: { encounters: Encounter[] }) {
             })}
           </ul>
         )}
+        <Samples rulesetId={rulesetId} encounters={encounters} />
       </div>
     </div>
   );
