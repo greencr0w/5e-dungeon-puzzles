@@ -1,6 +1,6 @@
 <h1 align="center">5e Dungeon Puzzles</h1>
 
-<p align="center"><em>Memory tiles, echo chimes, sliding murals, channels, pressure plates, mirrors and bell ropes, with the water rising. A GM-run dungeon puzzle tool for D&amp;D 5e (2014 rules).</em></p>
+<p align="center"><em>Fourteen chamber puzzles, a misty fen and the water rising. A GM-run dungeon puzzle tool for D&amp;D 5e (2014 rules).</em></p>
 
 <p align="center">
   <a href="https://github.com/greencr0w/5e-dungeon-puzzles/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/greencr0w/5e-dungeon-puzzles/actions/workflows/ci.yml/badge.svg"></a>
@@ -14,6 +14,7 @@
   <a href="#quick-start">Quick start</a> ·
   <a href="#chamber-puzzles">Puzzles</a> ·
   <a href="#screenshots">Screenshots</a> ·
+  <a href="#docker-image">Docker image</a> ·
   <a href="#how-5e-rules-are-used">Rules</a> ·
   <a href="deploy/README.md">Self-hosting</a>
 </p>
@@ -62,6 +63,8 @@ Every layout the editor deals is checked to be solvable, and the GM can resize i
 
 The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceiling, pouring sand or a waking guardian, counting down from the moment the party enters. Anyone can try to hold it back (+2 rounds, DC +1 each time).
 
+**Online play.** The GM presses **Play online** and players join with a six-letter code from their own devices; everyone works the same boards live. The server enforces roles and only ever sends players what they may see. The GM account can be preset from the server settings (`GM_USERNAME`, `GM_PASSWORD`), and the GM can make player accounts with passwords ahead of the game. Signed-in GMs share chambers in a shared template library, and the tool installs as an app on phones and desktops.
+
 ## Screenshots
 
 | Channels | Pressure plates | Mirrors |
@@ -76,24 +79,23 @@ The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceil
 | **Memory tiles** | **Statues** | **Victory** |
 | ![Memory tiles face down](docs/screenshots/board-memory.jpg) | ![Four statues on turning plinths](docs/screenshots/board-statues.jpg) | ![The victory card with the tutorial's rewards](docs/screenshots/victory.jpg) |
 
-| Player window | Chamber editor |
+| The Ferryman's Rest | Chamber editor |
 | --- | --- |
-| ![The player window for the tutorial chamber](docs/screenshots/player.jpg) | ![The chamber editor with the Lantern Causeway's Safe Stones selected](docs/screenshots/editor.jpg) |
-| **Victory** | |
-| ![The victory card with the lore and loot revealed](docs/screenshots/victory.jpg) | |
+| ![The Ferryman's Rest sample, with the ferry crossing, the reed lattice and the hag's stones](docs/screenshots/ferrymans-rest.jpg) | ![The chamber editor with the Lantern Causeway's Safe Stones selected](docs/screenshots/editor.jpg) |
 
 ## Quick start
 
 ### Docker
 
-A ready-built image is published to the GitHub Container Registry for `amd64` and `arm64` on every change to `main`:
+A ready-built image is published to the GitHub Container Registry for `amd64` and `arm64` on every change to `main` (see [Docker image](#docker-image)):
 
 ```sh
+docker pull ghcr.io/greencr0w/5e-dungeon-puzzles:latest
 docker run -d --name dungeon -p 8082:8080 -v dungeon-data:/data \
-  -e COOKIE_SECURE=false ghcr.io/greencr0w/5e-dungeoning-sim
+  -e COOKIE_SECURE=false ghcr.io/greencr0w/5e-dungeon-puzzles:latest
 ```
 
-Open http://localhost:8082 and press **Demo chamber** for a ready-made flooded shrine to try. Choose **Sign in** to set up online play: the first account becomes the admin, unless you preset the GM account with `GM_USERNAME` and `GM_PASSWORD` (see [deploy/README.md](deploy/README.md#gm-account-and-player-accounts)). (`COOKIE_SECURE=false` is only for plain http; leave it out behind an https proxy.)
+Open http://localhost:8082 and press **Start tutorial** in the library, or **Use** on any fen chamber or demo. Choose **Sign in** to set up online play: the first account becomes the admin, unless you preset the GM account with `GM_USERNAME` and `GM_PASSWORD` (see [deploy/README.md](deploy/README.md#gm-account-and-player-accounts)). (`COOKIE_SECURE=false` is only for plain http; leave it out behind an https proxy.)
 
 ### Komodo or docker compose
 
@@ -102,13 +104,18 @@ Paste [`deploy/komodo-stack.yml`](deploy/komodo-stack.yml) into a Komodo Stack (
 ```yaml
 services:
   dungeon:
-    image: ghcr.io/greencr0w/5e-dungeoning-sim:latest
+    image: ghcr.io/greencr0w/5e-dungeon-puzzles:latest
     container_name: dungeon
     restart: unless-stopped
     ports:
       - "8082:8080"
     environment:
       COOKIE_SECURE: "false"   # plain http only; remove behind https
+      # Optional preset GM account (Komodo: put these in the stack's Environment box).
+      # Left empty, the first person to sign in becomes the admin.
+      GM_USERNAME: ${GM_USERNAME:-}
+      GM_PASSWORD: ${GM_PASSWORD:-}
+      GM_PASSWORD_HASH: ${GM_PASSWORD_HASH:-}
     volumes:
       - dungeon-data:/data
 
@@ -116,7 +123,19 @@ volumes:
   dungeon-data:
 ```
 
-It runs happily beside [Genesis Terminal](https://github.com/greencr0w/sfhs-public) (8080) and the [5e Lockpicking Sim](https://github.com/greencr0w/5e-lockpicking-sim) (8081) on the same server. [deploy/README.md](deploy/README.md) covers SWAG on a subdomain, image tags, backups and building from source.
+It runs happily beside [Genesis Terminal](https://github.com/greencr0w/sfhs-public) (8080) and the [5e Lockpicking Sim](https://github.com/greencr0w/5e-lockpicking-sim) (8081) on the same server. [deploy/README.md](deploy/README.md) covers SWAG on a subdomain (with `docker-compose.yml` and `.env.example`), image tags, backups and building from source.
+
+### Docker image
+
+| | |
+| --- | --- |
+| **Image** | [`ghcr.io/greencr0w/5e-dungeon-puzzles`](https://github.com/greencr0w/5e-dungeon-puzzles/pkgs/container/5e-dungeon-puzzles) (public, no login needed) |
+| **Pull** | `docker pull ghcr.io/greencr0w/5e-dungeon-puzzles:latest` |
+| **Platforms** | `linux/amd64`, `linux/arm64` |
+| **Tags** | `latest` and `edge` (tip of `main`), `sha-<7 chars>` (an exact build), semver tags from `v*` git tags |
+| **Port** | 8080 inside the container |
+| **Data** | `/data` (SQLite database, nightly backups); mount a volume here |
+| **Settings** | `COOKIE_SECURE`, `GM_USERNAME`, `GM_PASSWORD` or `GM_PASSWORD_HASH` (each also `*_FILE`), `TRUST_PROXY`, `PORT` |
 
 ### From source
 
@@ -145,11 +164,11 @@ npm test                                     # rules, server and cheat tests
 
 ## Sound and atmosphere
 
-Every sound is made in the browser with Web Audio, so there are no sound files to license: chimes struck in tune, stones grinding, pins clicking home, the pick slipping, the bolt drawing back, a pick snapping, blades and needles, the alarm bell, the patrol's footsteps, acid hissing, Knock's shimmer and a quill scratching each line into the chronicle. Between actions the room breathes: draughts make the candle gutter, dust sifts from the beams, water drips and a bell tolls far off. **Effects** in the top bar holds Candlelight, the atmosphere level (off, subtle, intense), Reduce motion, volume and buttons to try each effect. Effects are short and dim, with no bright flashes; Reduce motion turns them all off, and the player window never plays ambient sounds so a second screen doesn't double them.
+Every sound is made in the browser with Web Audio, so there are no sound files to license: chimes struck in tune, stones grinding, water trickling through channels, bells, pins clicking home, the bolt drawing back, blades and needles, the alarm bell, footsteps and a quill scratching each line into the chronicle. Between actions the fen breathes: fog banks roll through, will-o'-wisps drift past, frogs call, mud bubbles and a marsh bird cries far off. **Effects** in the top bar holds Lantern light, the atmosphere level (off, subtle, intense), Reduce motion, volume and buttons to try each effect. Effects are short and dim, with no bright flashes; Reduce motion turns them all off, and the player window never plays ambient sounds so a second screen doesn't double them.
 
 ## Status
 
-Alpha. All eleven chamber puzzles, the doom clock and two demo chambers (The Drowned Shrine and The Alchemist's Vault) are built.
+Alpha. All fourteen chamber puzzles, the doom clock, the fen theme, a chamber tutorial, four fen chambers and two demos (The Drowned Shrine and The Alchemist's Vault) are built, along with everything from the lockpicking sim. "5e Dungeon Puzzles" is a working title.
 
 This repository started as a copy of [greencr0w/5e-lockpicking-sim](https://github.com/greencr0w/5e-lockpicking-sim), itself a copy of [greencr0w/sfhs-public](https://github.com/greencr0w/sfhs-public) (Genesis Terminal), which is based on Liam Harland's Starfinder Hacking Simulator. The `dnd5e-dungeon` ruleset builds on the lock sim's `dnd5e-locks`, which still ships for pure lock challenges. The engine in `src/engine` is kept close to that repo so fixes can be ported; its tests still run against the Esper Genesis ruleset, kept as a test fixture in `test/fixtures/`. More build notes are in [docs/HACKING-SIM-README.md](docs/HACKING-SIM-README.md).
 
