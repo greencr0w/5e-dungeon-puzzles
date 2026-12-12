@@ -1,5 +1,5 @@
 # Builds the Docker image and publishes it to the GitHub Container Registry:
-#   ghcr.io/greencr0w/5e-lockpicking-sim
+#   ghcr.io/greencr0w/5e-dungeon-puzzles
 #
 # Tags pushed:
 #   latest         every push to the default branch (main)
@@ -23,7 +23,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/5e-lockpicking-sim
+  IMAGE: ghcr.io/${{ github.repository_owner }}/5e-dungeon-puzzles
 
 jobs:
   publish:
@@ -56,7 +56,7 @@ jobs:
             type=semver,pattern={{major}},enable=${{ !startsWith(github.ref, 'refs/tags/v0.') }}
             type=sha,format=short,prefix=sha-
           labels: |
-            org.opencontainers.image.title=5e Lockpicking Sim
+            org.opencontainers.image.title=5e Dungeon Puzzles
             org.opencontainers.image.licenses=CC-BY-SA-4.0
 
       - uses: docker/build-push-action@v6
@@ -71,8 +71,8 @@ jobs:
 
       - name: Smoke test the published image
         run: |
-          docker run -d --name lockpick -p 8080:8080 "${IMAGE}:sha-${GITHUB_SHA::7}"
+          docker run -d --name dungeon -p 8080:8080 "${IMAGE}:sha-${GITHUB_SHA::7}"
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
       - if: failure()
-        run: docker logs lockpick || true
+        run: docker logs dungeon || true

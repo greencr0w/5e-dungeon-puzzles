@@ -9,9 +9,9 @@ COPY . .
 RUN npm test && npm run build
 
 FROM node:22-alpine
-LABEL org.opencontainers.image.title="5e Lockpicking Sim" \
-      org.opencontainers.image.description="Unofficial lockpicking and trap mini game for D&D 5e (2014)" \
-      org.opencontainers.image.source="https://github.com/greencr0w/5e-lockpicking-sim" \
+LABEL org.opencontainers.image.title="5e Dungeon Puzzles" \
+      org.opencontainers.image.description="Unofficial dungeon puzzle tool for D&D 5e (2014): shared puzzle boards, traps and a doom clock" \
+      org.opencontainers.image.source="https://github.com/greencr0w/5e-dungeon-puzzles" \
       org.opencontainers.image.licenses="CC-BY-SA-4.0"
 ENV NODE_ENV=production PORT=8080 DATA_DIR=/data
 WORKDIR /app

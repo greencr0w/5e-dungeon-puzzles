@@ -1,8 +1,8 @@
 {
-  "name": "5e-lockpicking-sim",
+  "name": "5e-dungeon-puzzles",
   "private": true,
   "version": "0.1.0",
-  "description": "Unofficial lockpicking and trap mini game for D&D 5e (2014), built from the EG Hacking Sim, after the Starfinder Hacking Simulator.",
+  "description": "Unofficial dungeon puzzle tool for D&D 5e (2014), built from the 5e Lockpicking Sim and EG Hacking Sim, after the Starfinder Hacking Simulator.",
   "license": "CC-BY-SA-4.0",
   "type": "module",
   "engines": {

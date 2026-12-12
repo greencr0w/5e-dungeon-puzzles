@@ -23,17 +23,17 @@ jobs:
     needs: test
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t lockpick:ci .
+      - run: docker build -t dungeon:ci .
       - name: Smoke test the container
         run: |
-          docker run -d --name lockpick -p 8080:8080 lockpick:ci
+          docker run -d --name dungeon -p 8080:8080 dungeon:ci
           for i in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
           curl -fsS http://localhost:8080/api/status | grep -q '"setupNeeded":true'
           curl -fsS -X POST -H 'Content-Type: application/json' -d '{"username":"ci","password":"ci-password"}' http://localhost:8080/api/setup | grep -q '"username":"ci"'
-          docker restart lockpick
+          docker restart dungeon
           for i in $(seq 1 20); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
           # The account must survive a restart (it lives on the /data volume).
           curl -fsS http://localhost:8080/api/status | grep -q '"setupNeeded":false'
       - if: failure()
-        run: docker logs lockpick
+        run: docker logs dungeon

@@ -38,7 +38,9 @@ export interface Config {
 const MAX_BODY = 2 * 1024 * 1024;
 const VERSIONS_KEPT = 10;
 const VERSION_GAP_MS = 5 * 60 * 1000;
-const COOKIE = 'eghs_session';
+// Cookies ignore ports: a different name keeps sign-ins apart from Genesis Terminal
+// and the lockpicking sim when they run on the same host.
+const COOKIE = 'dungeon_session';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',

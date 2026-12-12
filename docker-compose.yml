@@ -1,4 +1,4 @@
-# 5e Lockpicking Sim behind SWAG on its own subdomain, with no ports published.
+# 5e Dungeon Puzzles behind SWAG on its own subdomain, with no ports published.
 # Uses the prebuilt image from the GitHub Container Registry:
 #
 #   docker compose pull && docker compose up -d
@@ -7,9 +7,9 @@
 # For a plain-http test server (Komodo or similar), use deploy/komodo-stack.yml.
 # To build from source instead, see "Building from source" in deploy/README.md.
 services:
-  lockpick:
-    image: ghcr.io/greencr0w/5e-lockpicking-sim:${LOCKPICK_TAG:-latest}
-    container_name: lockpick
+  dungeon:
+    image: ghcr.io/greencr0w/5e-dungeon-puzzles:${DUNGEON_TAG:-latest}
+    container_name: dungeon
     restart: unless-stopped
     environment:
       # Optional preset GM account, read from .env (see .env.example).
@@ -23,12 +23,12 @@ services:
     # secrets:
     #   - gm_password
     volumes:
-      - lockpick-data:/data
+      - dungeon-data:/data
     networks:
       - swag
 
 volumes:
-  lockpick-data:
+  dungeon-data:
 
 # secrets:
 #   gm_password:
