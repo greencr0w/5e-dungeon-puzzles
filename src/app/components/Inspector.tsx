@@ -4,6 +4,7 @@ import type { Encounter, NetNode, NodePatch, Ruleset, TrapTrigger } from '../../
 import { Icon, iconFor } from '../icons';
 import { PuzzleEditor } from './PuzzleEditor';
 import { WardEditor } from './WardEditor';
+import { ShareTemplate } from './SharedTemplates';
 import { GoalSettings, NodeGoal } from './ObjectiveEditor';
 import { CATEGORY_LABEL, TYPE_LABEL } from '../labels';
 
@@ -305,9 +306,10 @@ export function EncounterSettings({
   ruleset: Ruleset;
   onChange(patch: Partial<Encounter>): void;
 }) {
+  const chamber = ruleset.terminology.network === 'chamber';
   return (
     <div className="inspector">
-      <h2>Lock settings</h2>
+      <h2>{chamber ? 'Chamber settings' : 'Lock settings'}</h2>
       <label className="field">
         Name
         <input value={encounter.name} onChange={(e) => onChange({ name: e.target.value })} />
@@ -361,11 +363,12 @@ export function EncounterSettings({
         );
       })}
       <label className="field">
-        Behind the lock <span className="hint">(players see this on the victory card: loot, a room, a body)</span>
+        {chamber ? 'What waits beyond' : 'Behind the lock'} <span className="hint">(players see this on the victory card: loot, a room, a body)</span>
         <textarea rows={3} value={encounter.loot ?? ''} onChange={(e) => onChange({ loot: e.target.value || undefined })} />
       </label>
       <GoalSettings encounter={encounter} onChange={onChange} />
       <ExtrasSettings encounter={encounter} onChange={onChange} />
+      <ShareTemplate encounter={encounter} noun={chamber ? 'chamber' : 'lock'} />
       <p className="hint">Select a part to edit it. Drag from a part's bottom dot to another part's top dot to hang it behind that part.</p>
     </div>
   );

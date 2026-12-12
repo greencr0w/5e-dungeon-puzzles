@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AtmosphereLayer } from './components/AtmosphereLayer';
 import { trigger } from './fx';
 import type { AtmosphereLevel } from './fx';
@@ -63,9 +64,9 @@ export function App() {
   else if (view === 'account') body = <Account />;
   else if (view === 'room' && id) body = <Room code={id.toUpperCase()} prefs={prefs} />;
   else if (!view || !id) body = <Library encounters={loadAll()} />;
-  else if (!encounter) body = <Missing text="That lock is not on this device." />;
+  else if (!encounter) body = <Missing text="That chamber or lock is not on this device." />;
   else if (!ruleset)
-    body = <Missing text={`This lock needs the ${encounter.ruleset.id} rules (version ${encounter.ruleset.version}), which this version of the app does not have.`} />;
+    body = <Missing text={`This chamber needs the ${encounter.ruleset.id} rules (version ${encounter.ruleset.version}), which this version of the app does not have.`} />;
   else if (view === 'edit') body = <Editor encounter={encounter} ruleset={ruleset} />;
   else if (view === 'run') body = <Run encounter={encounter} ruleset={ruleset} session={loadSession(encounter)} prefs={prefs} />;
   else if (view === 'play') body = <Play encounter={encounter} ruleset={ruleset} session={loadSession(encounter)} prefs={prefs} />;
@@ -122,7 +123,11 @@ export function App() {
           </a>
         )}
       </header>
-      <main>{body}</main>
+      <main>
+        <ErrorBoundary key={`${view}/${id ?? ''}`} backLabel="Back to chambers">
+          {body}
+        </ErrorBoundary>
+      </main>
       {!prefs.reduceMotion && (
         <AtmosphereLayer level={prefs.atmosphere} ambient={view !== 'edit'} sound={prefs.sound} ambientSound={!isPlayerWindow} />
       )}
@@ -265,7 +270,7 @@ function Missing({ text }: { text: string }) {
       <div className="library">
         <p className="banner banner--error">{text}</p>
         <a className="btn" href="#/">
-          Back to locks
+          Back to chambers
         </a>
       </div>
     </div>
