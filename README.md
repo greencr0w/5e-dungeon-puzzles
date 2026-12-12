@@ -170,8 +170,6 @@ Every sound is made in the browser with Web Audio, so there are no sound files t
 
 Alpha. All fourteen chamber puzzles, the doom clock, the fen theme, a chamber tutorial, four fen chambers and two demos (The Drowned Shrine and The Alchemist's Vault) are built, along with everything from the lockpicking sim. "5e Dungeon Puzzles" is a working title.
 
-**Waiting to merge:** [PR #3](https://github.com/greencr0w/5e-dungeon-puzzles/pull/3) fixes a server crash from a malformed message, adds cheat-proofing (rate limits, players can only aim at what they've found), its own sign-in cookie so it doesn't sign you out of the other two apps on the same host, makes it installable as an app, adds a shared template library and fixes chamber screens that still said "lock". Those are not in the image yet.
-
 This repository started as a copy of [greencr0w/5e-lockpicking-sim](https://github.com/greencr0w/5e-lockpicking-sim), itself a copy of [greencr0w/sfhs-public](https://github.com/greencr0w/sfhs-public) (Genesis Terminal), which is based on Liam Harland's Starfinder Hacking Simulator. The `dnd5e-dungeon` ruleset builds on the lock sim's `dnd5e-locks`, which still ships for pure lock challenges. The engine in `src/engine` is kept close to that repo so fixes can be ported; its tests still run against the Esper Genesis ruleset, kept as a test fixture in `test/fixtures/`. More build notes are in [docs/HACKING-SIM-README.md](docs/HACKING-SIM-README.md).
 
 ## Licence
