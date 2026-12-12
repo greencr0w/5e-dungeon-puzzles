@@ -2,19 +2,23 @@
 
 ## Chamber puzzles (shared boards)
 
-Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `bells`) are worked
-piece by piece on a board the whole party shares. They live in `src/engine/boards.ts` (pure, no React):
+Chamber puzzles (`memory`, `chimes`, `mural`, `channels`, `plates`, `mirrors`, `bells`, `scales`, `statues`,
+`inlay`, `pour`) are worked piece by piece on a board the whole party shares. They live in
+`src/engine/boards.ts` and `src/engine/boards2.ts` (pure, no React):
 
 - `Puzzle.board` is the design (`BoardSpec`, solution included, GM only). `Puzzle.onWrong` is what a
-  wrong move costs: `none`, `failure` (failure count, guarding traps fire; plates and mirrors deal SRD
+  wrong move costs: `none`, `failure` (failure count, guarding traps fire; plates, mirrors, scales and pour deal SRD
   trap damage if nothing guards them) or `clock` (the doom clock loses a round).
 - `NodeState.board` is the board as it stands. Players only ever get `boardView(...)` inside their
   `PuzzleView.board`.
 - `applyMove(puzzle, state, move, hints)` applies one move: `{flip}`, `{tone}` / `{replay}`, `{slide}`,
-  `{turn}` / `{release}`, `{step}` / `{back}`, `{turn}` (mirror), `{pull}`. The session action is
+  `{turn}` / `{release}`, `{step}` / `{back}`, `{turn}` (mirror), `{pull}`, `{toggle}` / `{weigh}`
+  (scales), `{turn, back?}` (statues), `{piece, cell, rot}` / `{piece, remove}` (inlay), `{fill}` /
+  `{empty}` / `{pour: [from, to]}` / `{offer}` (pour). The session action is
   `puzzleMove` (any player, any time); the GM has `gmResetBoard`.
 - Hints (study checks in `hints` mode) are per kind: a memory pair glimpsed, a note carved, a panel
-  marked, a channel stone or mirror set fast, a safe plate shown, a rope to pull marked. Never all.
+  marked, a channel stone or mirror set fast, a safe plate shown, a rope to pull marked, an item's weight judged, a statue's facing shown, a
+  piece's place marked, the next pours worked out. Never all.
 - `randomBoard` only deals solvable, unsolved boards; `boardProblems` checks hand-made ones.
 
 UI: `src/app/components/BoardPuzzles.tsx` (one component per kind) and `ChamberStage.tsx`

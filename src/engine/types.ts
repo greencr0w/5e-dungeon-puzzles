@@ -156,7 +156,7 @@ export interface Objective {
 }
 
 /** Chamber puzzles: shared boards the party works piece by piece (see boards.ts). */
-export type BoardKind = 'memory' | 'chimes' | 'mural' | 'channels' | 'plates' | 'mirrors' | 'bells';
+export type BoardKind = 'memory' | 'chimes' | 'mural' | 'channels' | 'plates' | 'mirrors' | 'bells' | 'scales' | 'statues' | 'inlay' | 'pour';
 export type PuzzleKind = 'runes' | 'rings' | 'riddle' | 'sigil' | 'elements' | 'dial' | 'wards' | 'levers' | BoardKind;
 /**
  * What a wrong move costs on a chamber puzzle. none: nothing but time.

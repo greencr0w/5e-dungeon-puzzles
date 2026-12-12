@@ -35,6 +35,10 @@ The GM builds a chamber: puzzles, sealed doors, traps, treasure and a doom clock
 | **Pressure plates** | Cross a floor of glyphs; only the ones the verse names are safe. | Perception or Investigation: a safe plate shows | A trap (SRD damage by tier and level) |
 | **Mirrors and beams** | Turn mirrors so the sunbeam lights every gem and misses the oil jars. | Intelligence (Arcana): a mirror is set fast | Burning oil |
 | **Bell pulls** | Each rope swings its bell and both neighbours. Ring them all. | Investigation: a rope to pull is marked | Nothing (optional move limit) |
+| **Scales** | Set relics of hidden weight on a scale until it balances the counterweight, then lock it. | Athletics or Investigation: an item's weight is judged | A failed attempt and a trap |
+| **Statues** | Turn each statue to face where the verse says. | Religion, History or Insight: a statue's facing shows | Nothing but time |
+| **Shape inlay** | Turn and fit carved pieces into a recess with no gap and nothing left over. | Investigation: a piece's place is marked | Nothing but time |
+| **Pour and fill** | Pour between urns of fixed sizes to offer an exact measure on the altar. | Investigation or Medicine: the next pours are worked out | A failed attempt and a trap |
 | **Riddles** | Speak the answer. Several answers can be accepted. | Letters are revealed | A failed attempt |
 
 Every layout the editor deals is checked to be solvable, and the GM can resize it, re-deal it, change what a wrong move costs, and reset a board mid-game. Players never receive face-down tiles, safe plates or answers; the GM sees the solution drawn faintly on the board. The lockpicking sim's lock puzzles (runes, rings, sigils, elemental keys, dials, warded keyways, lever tumblers) are all here too, for doors and chests in the same chamber. See [docs/puzzles.md](docs/puzzles.md).
@@ -48,6 +52,8 @@ The **doom clock** replaces the lock sim's patrol: rising water, a lowering ceil
 | ![Channel stones with water running through the first stones from the source](docs/screenshots/board-channels.jpg) | ![A floor of glyph plates with the party two plates in](docs/screenshots/board-plates.jpg) | ![A sunbeam reflecting off mirrors and lighting one gem](docs/screenshots/board-mirrors.jpg) |
 | **Echo chimes** | **Sliding mural** | **Bell pulls** |
 | ![Four chimes with the round counter](docs/screenshots/board-chimes.jpg) | ![A shuffled mural of a drowned moon](docs/screenshots/board-mural.jpg) | ![Seven bells in a ring, some ringing](docs/screenshots/board-bells.jpg) |
+| **Scales** | **Shape inlay** | **Pour and fill** |
+| ![A balance scale tilted, with relics on the pan and their known weights](docs/screenshots/board-scales.jpg) | ![A stone recess with carved pieces partly fitted](docs/screenshots/board-inlay.jpg) | ![Three urns of different sizes with water levels and the altar](docs/screenshots/board-pour.jpg) |
 
 | Player window | Chamber editor |
 | --- | --- |
@@ -122,7 +128,7 @@ Every sound is made in the browser with Web Audio, so there are no sound files t
 
 ## Status
 
-Alpha. The first seven chamber puzzles, the doom clock and the demo chamber are built; scales, statues, shape inlay and pour-and-fill come next.
+Alpha. All eleven chamber puzzles, the doom clock and two demo chambers (The Drowned Shrine and The Alchemist's Vault) are built.
 
 This repository started as a copy of [greencr0w/5e-lockpicking-sim](https://github.com/greencr0w/5e-lockpicking-sim), itself a copy of [greencr0w/sfhs-public](https://github.com/greencr0w/sfhs-public) (Genesis Terminal), which is based on Liam Harland's Starfinder Hacking Simulator. The `dnd5e-dungeon` ruleset builds on the lock sim's `dnd5e-locks`, which still ships for pure lock challenges. The engine in `src/engine` is kept close to that repo so fixes can be ported; its tests still run against the Esper Genesis ruleset, kept as a test fixture in `test/fixtures/`. More build notes are in [docs/HACKING-SIM-README.md](docs/HACKING-SIM-README.md).
 

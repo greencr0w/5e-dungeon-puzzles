@@ -9,9 +9,13 @@
  * as face-down tiles), and a player view that never does.
  */
 
+import { applyMove2, boardMaxHints2, boardProblems2, boardView2, initialBoard2, isBoard2Kind, randomBoard2, readBoard2 } from './boards2';
+import type { Board2Options, Board2Spec, Board2State, Board2View } from './boards2';
 import type { BoardKind, Puzzle } from './types';
 
-export const BOARD_KINDS: BoardKind[] = ['memory', 'chimes', 'mural', 'channels', 'plates', 'mirrors', 'bells'];
+export * from './boards2';
+
+export const BOARD_KINDS: BoardKind[] = ['memory', 'chimes', 'mural', 'channels', 'plates', 'mirrors', 'bells', 'scales', 'statues', 'inlay', 'pour'];
 export const isBoardKind = (k: string): k is BoardKind => (BOARD_KINDS as string[]).includes(k);
 
 // ---------------------------------------------------------------- designs
@@ -97,7 +101,7 @@ export interface BellsSpec {
   moveLimit?: number;
 }
 
-export type BoardSpec = MemorySpec | ChimesSpec | MuralSpec | ChannelsSpec | PlatesSpec | MirrorsSpec | BellsSpec;
+export type BoardSpec = MemorySpec | ChimesSpec | MuralSpec | ChannelsSpec | PlatesSpec | MirrorsSpec | BellsSpec | Board2Spec;
 
 // ---------------------------------------------------------------- states
 
@@ -139,7 +143,7 @@ export interface BellsState {
   moves: number;
 }
 
-export type BoardState = MemoryState | ChimesState | MuralState | ChannelsState | PlatesState | MirrorsState | BellsState;
+export type BoardState = MemoryState | ChimesState | MuralState | ChannelsState | PlatesState | MirrorsState | BellsState | Board2State;
 
 // ---------------------------------------------------------------- player views
 
@@ -232,7 +236,7 @@ export interface BellsView {
   suggest: number[];
 }
 
-export type BoardView = MemoryView | ChimesView | MuralView | ChannelsView | PlatesView | MirrorsView | BellsView;
+export type BoardView = MemoryView | ChimesView | MuralView | ChannelsView | PlatesView | MirrorsView | BellsView | Board2View;
 
 // ---------------------------------------------------------------- names for things
 
@@ -478,7 +482,7 @@ export function initialBoard(p: Puzzle): BoardState {
     case 'bells':
       return { lit: [...spec<BellsSpec>(p).start], moves: 0 };
     default:
-      throw new Error(`${p.kind} is not a chamber puzzle`);
+      return initialBoard2(p);
   }
 }
 
@@ -503,7 +507,7 @@ export function boardMaxHints(p: Puzzle): number {
       return Math.max(0, (bellSolution(s, s.start)?.length ?? 1) - 1);
     }
     default:
-      return 0;
+      return boardMaxHints2(p);
   }
 }
 
@@ -625,7 +629,7 @@ export function boardView(p: Puzzle, state: BoardState | undefined, hints: numbe
       };
     }
     default:
-      throw new Error(`${p.kind} is not a chamber puzzle`);
+      return boardView2(p, state as Board2State | undefined, hints, solved);
   }
 }
 
@@ -781,13 +785,14 @@ export function applyMove(p: Puzzle, state: BoardState | undefined, move: unknow
       return { state: b, solved: false, wrong: over, event: over ? 'bell-strain' : 'bell-pull', text: over ? `The ropes are pulled too often (${b.moves}).` : undefined };
     }
     default:
-      throw new Error(`${p.kind} is not a chamber puzzle`);
+      return applyMove2(p, state as Board2State | undefined, move, hints);
   }
 }
 
 // ---------------------------------------------------------------- checking designs
 
 export function boardProblems(p: Puzzle): string[] {
+  if (isBoard2Kind(p.kind)) return p.board ? boardProblems2(p) : ['The puzzle has no board.'];
   const out: string[] = [];
   const b = p.board as unknown as Record<string, unknown> | undefined;
   if (!b) return ['The puzzle has no board.'];
@@ -891,7 +896,7 @@ function shuffle<T>(a: T[], rnd: Rnd): T[] {
   return out;
 }
 
-export interface BoardOptions {
+export interface BoardOptions extends Board2Options {
   cols?: number;
   rows?: number;
   size?: number;
@@ -902,6 +907,7 @@ export interface BoardOptions {
 
 /** A fresh, solvable board of a kind, with a clue to go with it. */
 export function randomBoard(kind: BoardKind, rnd: Rnd = Math.random, o: BoardOptions = {}): { board: BoardSpec; clue: string } {
+  if (isBoard2Kind(kind)) return randomBoard2(kind, rnd, o);
   switch (kind) {
     case 'memory': {
       const cols = o.cols ?? 4;
@@ -1100,6 +1106,7 @@ function randomMirrors(rnd: Rnd, o: BoardOptions): { board: MirrorsSpec; clue: s
 
 /** Reads a board design from untrusted JSON. Bad designs are kept so the editor can show what's wrong. */
 export function readBoard(kind: BoardKind, raw: unknown): BoardSpec | undefined {
+  if (isBoard2Kind(kind)) return readBoard2(kind, raw);
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
   const ints = (v: unknown, max = 100) => (Array.isArray(v) ? v.slice(0, max).map((x) => Math.trunc(Number(x)) || 0) : []);

@@ -124,7 +124,7 @@ function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: 
   const b = (puzzle.board ?? {}) as unknown as Record<string, unknown>;
   const deal = (o: BoardOptions, keep: Record<string, unknown> = {}) => {
     const fresh = randomBoard(kind, Math.random, o);
-    onChange({ ...puzzle, ...(kind === 'plates' ? { clue: fresh.clue } : {}), board: { ...fresh.board, ...keep } as Puzzle['board'] });
+    onChange({ ...puzzle, ...(['plates', 'scales', 'statues', 'pour'].includes(kind) ? { clue: fresh.clue } : {}), board: { ...fresh.board, ...keep } as Puzzle['board'] });
   };
   const current: BoardOptions = {
     cols: b.cols as number | undefined,
@@ -133,6 +133,9 @@ function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: 
     length: Array.isArray(b.sequence) ? b.sequence.length : undefined,
     fluid: b.fluid as BoardOptions['fluid'],
     layout: b.layout as BoardOptions['layout'],
+    count: Array.isArray(b.weights) ? b.weights.length : Array.isArray(b.solution) && kind === 'statues' ? b.solution.length : undefined,
+    liquid: b.liquid as BoardOptions['liquid'],
+    spring: b.spring as boolean | undefined,
   };
   const num = (label: string, key: keyof BoardOptions, min: number, max: number) => (
     <label className="field field--inline">
@@ -150,6 +153,31 @@ function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: 
           </>
         )}
         {kind === 'chimes' && num('Notes in the tune', 'length', 3, 9)}
+        {kind === 'scales' && num('Items', 'count', 3, 8)}
+        {kind === 'statues' && num('Statues', 'count', 2, 6)}
+        {kind === 'inlay' && (
+          <>
+            {num('Columns', 'cols', 4, 7)}
+            {num('Rows', 'rows', 4, 7)}
+          </>
+        )}
+        {kind === 'pour' && (
+          <>
+            <label className="field field--inline">
+              Liquid
+              <select value={(b.liquid as string) ?? 'wine'} onChange={(e) => deal({ ...current, liquid: e.target.value as BoardOptions['liquid'] })}>
+                {['wine', 'water', 'acid', 'quicksilver'].map((l) => (
+                  <option key={l} value={l}>
+                    {l}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={!!b.spring} onChange={(e) => deal({ ...current, spring: e.target.checked })} /> A spring to fill from
+            </label>
+          </>
+        )}
         {kind === 'mural' && (
           <>
             <label className="field field--inline">

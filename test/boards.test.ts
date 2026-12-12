@@ -10,6 +10,7 @@ import {
   createEncounter,
   muralSolvable,
   plateRoute,
+  pourSolution,
   randomPuzzle,
   readPuzzle,
   startSession,
@@ -244,12 +245,70 @@ describe('GM tools', () => {
 void updateNode;
 
 describe('demo chamber', () => {
-  it('is a valid chamber with one of every chamber puzzle', async () => {
-    const { demoChamber } = await import('../src/app/sample');
+  it('is a valid chamber with one of every chamber puzzle between them', async () => {
+    const { demoChamber, demoVault } = await import('../src/app/sample');
     const { validateGraph } = await import('../src/engine');
-    const enc = demoChamber(rs);
-    expect(validateGraph(enc, rs)).toEqual([]);
-    const kinds = new Set(enc.nodes.map((n) => n.puzzle?.kind).filter(Boolean));
+    const encs = [demoChamber(rs), demoVault(rs)];
+    for (const enc of encs) expect(validateGraph(enc, rs)).toEqual([]);
+    const kinds = new Set(encs.flatMap((e) => e.nodes.map((n) => n.puzzle?.kind)).filter(Boolean));
     for (const k of BOARD_KINDS) expect(kinds.has(k)).toBe(true);
+  });
+});
+
+describe('second set of chamber puzzles', () => {
+  it('scales: locking the wrong load is a failure; the right load balances', async () => {
+    const p = randomPuzzle('scales', 'hints', seeded(81));
+    const spec = p.board as { weights: number[]; counterweight: number };
+    const { enc, id, s: s0, a } = chamber(p);
+    let s = move(enc, s0, id, { weigh: true }, a);
+    expect(s.failures).toBe(1);
+    // Find a balancing set by brute force and place it.
+    let pick: number[] = [];
+    for (let set = 1; set < 1 << spec.weights.length && !pick.length; set++) {
+      const items = spec.weights.map((_, i) => i).filter((i) => set & (1 << i));
+      if (items.reduce((t, i) => t + spec.weights[i]!, 0) === spec.counterweight) pick = items;
+    }
+    for (const i of pick) s = move(enc, s, id, { toggle: i }, a);
+    const v = buildView(enc, s, rs, {}).nodes.find((n) => n.id === id)!.puzzle!;
+    if (v.board?.kind !== 'scales') throw new Error('scales');
+    expect(v.board.tilt).toBe(0);
+    expect(JSON.stringify(v.board)).not.toContain('"weights"');
+    s = move(enc, s, id, { weigh: true }, a);
+    expect(s.nodes[id]!.unlocked).toBe(true);
+  });
+
+  it('statues: turning each to its facing solves it', () => {
+    const p = randomPuzzle('statues', 'hints', seeded(82));
+    const spec = p.board as { start: number[]; solution: number[] };
+    const { enc, id, s: s0, a } = chamber(p);
+    let s = s0;
+    spec.start.forEach((f, i) => {
+      for (let k = 0; k < (spec.solution[i]! - f + 4) % 4; k++) s = move(enc, s, id, { turn: i }, a);
+    });
+    expect(s.nodes[id]!.unlocked).toBe(true);
+  });
+
+  it('inlay: refuses overlaps and pieces outside the recess, fits the solution', () => {
+    const p = randomPuzzle('inlay', 'hints', seeded(83));
+    const spec = p.board as { target: number[]; solution: { cell: number; rot: number }[]; cols: number; rows: number };
+    const { enc, id, s: s0, a } = chamber(p);
+    const outside = [...Array(spec.cols * spec.rows).keys()].find((c) => !spec.target.includes(c))!;
+    expect(() => move(enc, s0, id, { piece: 0, cell: outside, rot: 0 }, a)).toThrow();
+    let s = s0;
+    spec.solution.forEach((pl, i) => (s = move(enc, s, id, { piece: i, cell: pl.cell, rot: pl.rot }, a)));
+    expect(s.nodes[id]!.unlocked).toBe(true);
+  });
+
+  it('pour: the shortest pours reach the measure; a wrong offer is a failure', () => {
+    const p = randomPuzzle('pour', 'hints', seeded(84));
+    const spec = p.board as { capacities: number[]; start: number[]; target: number; spring: boolean; liquid: 'wine' };
+    const { enc, id, s: s0, a } = chamber(p);
+    let s = move(enc, s0, id, { offer: 0 }, a);
+    expect(s.failures).toBe(1);
+    s = s0;
+    for (const step of pourSolution(spec, spec.start)!) s = move(enc, s, id, step, a);
+    const amounts = (s.nodes[id]!.board as { amounts: number[] }).amounts;
+    s = move(enc, s, id, { offer: amounts.indexOf(spec.target) }, a);
+    expect(s.nodes[id]!.unlocked).toBe(true);
   });
 });

@@ -186,3 +186,38 @@ export function demoChamber(ruleset: Ruleset): Encounter {
   ];
   return { ...enc, objectives, settings: { ...enc.settings, traceRounds: 20 }, loot: 'The reliquary, and the stair down to the deep vault.' };
 }
+
+/** A second demo chamber: scales, statues, shape inlay and pour and fill, behind a riddle door. */
+export function demoVault(ruleset: Ruleset): Encounter {
+  const rnd = seeded(20261213);
+  let enc = createEncounter(ruleset, "Demo: The Alchemist's Vault");
+  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: 'Laboratory Door', position: { x: 480, y: 0 } })) };
+  const ids: Record<string, string> = { entry: enc.nodes[0]!.id };
+  const deal = (kind: Parameters<typeof randomBoard>[0], o: Parameters<typeof randomBoard>[2] = {}) => randomBoard(kind, rnd, o);
+  const scales = deal('scales', { count: 5 });
+  const statues = deal('statues', { count: 4 });
+  const pour = deal('pour', { liquid: 'quicksilver' });
+  const specs: Spec[] = [
+    ['scales', 'directory', 'entry', 0, 160, { name: 'The Assay Scale', tier: 2, content: 'A drawer slides out of the scale\'s base: a pouch of 30 gp in old coin.', puzzle: { kind: 'scales', mode: 'hints', clue: scales.clue, board: scales.board } }],
+    ['statues', 'directory', 'entry', 320, 160, { name: 'The Four Founders', tier: 2, puzzle: { kind: 'statues', mode: 'hints', clue: statues.clue, board: statues.board } }],
+    ['inlay', 'directory', 'entry', 640, 160, { name: 'The Sealed Altar', tier: 1, puzzle: { kind: 'inlay', mode: 'hints', clue: 'The altar top is cut with a jagged recess. Carved stone pieces lie scattered beside it, each a different shape.', board: deal('inlay', { cols: 5, rows: 5 }).board } }],
+    ['pour', 'directory', 'entry', 960, 160, { name: 'The Quicksilver Urns', tier: 3, puzzle: { kind: 'pour', mode: 'hints', clue: pour.clue, board: pour.board } }],
+    ['door', 'root', 'entry', 480, 400, {
+      name: 'The Vault Door',
+      tier: 2,
+      requiresKeys: ['scales', 'statues', 'inlay', 'pour'],
+      puzzle: { kind: 'riddle', mode: 'hints', clue: 'Etched above the lock: "Lead to gold is what they seek, yet I am what they find. Name me."', answer: 'patience | time' },
+    }],
+    ['vault', 'data', 'door', 480, 560, { name: 'The Vault', tier: 2, content: 'Shelves of sealed jars: two potions of healing, a potion of fire breath, and the alchemist\'s notebook (the recipe for a philter of love, half burned).' }],
+    ['fumes', 'trace', 'entry', 960, 400, { name: 'Choking Fumes', tier: 2, variant: 'custom', content: 'The fumes fill the room. Each creature makes a DC 13 Constitution save at the start of its turn or is poisoned until it reaches fresh air.' }],
+  ];
+  for (const [key, type, parent, x, y, partial = {}] of specs) {
+    const { guardKeys, requiresKeys, ...rest } = partial;
+    const r = addNode(enc, type, { ...rest, parentId: ids[parent], position: { x, y }, guards: (guardKeys ?? []).map((k) => ids[k]!) });
+    enc = r.encounter;
+    ids[key] = r.node.id;
+    if (requiresKeys) enc = { ...enc, nodes: enc.nodes.map((n) => (n.id === r.node.id ? { ...n, requires: requiresKeys.map((k) => ids[k]!) } : n)) };
+  }
+  const objectives: Encounter['objectives'] = [{ id: 'goal-vault', kind: 'root', label: 'Open the Vault Door', rewards: [{ kind: 'loot', title: 'The notebook', text: 'Half the alchemist\'s life\'s work, and the name of the patron who paid for it.' }] }];
+  return { ...enc, objectives, settings: { ...enc.settings, traceRounds: 25 }, loot: 'The vault and its shelves of jars.' };
+}

@@ -14,6 +14,10 @@ const KIND_ICON: Record<string, string> = {
   mirrors: 'face/sunbeams',
   bells: 'face/candle',
   riddle: 'face/hand',
+  scales: 'face/chalice',
+  statues: 'face/crown',
+  inlay: 'face/gem',
+  pour: 'face/amphora',
   runes: 'module/security',
 };
 

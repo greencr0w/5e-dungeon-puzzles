@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CELL, CHIME_NAMES, MEMORY_FACES, MURAL_PICTURES, PLATE_GLYPHS, bellSolution, channelPath, neighbour, plateRoute } from '../../engine';
+import { CELL, CHIME_NAMES, FACING, MEMORY_FACES, MURAL_PICTURES, PLATE_GLYPHS, bellSolution, channelPath, neighbour, pieceCells, plateRoute, pourSolution, rotateShape } from '../../engine';
 import type {
   BellsSpec,
   BellsView,
@@ -16,6 +16,15 @@ import type {
   PlatesSpec,
   PlatesView,
   Puzzle,
+  InlaySpec,
+  InlayView,
+  PourSpec,
+  PourStep,
+  PourView,
+  ScalesSpec,
+  ScalesView,
+  StatuesSpec,
+  StatuesView,
 } from '../../engine';
 import { Icon } from '../icons';
 import type { play } from '../sound';
@@ -55,6 +64,14 @@ export function BoardPanel(props: BoardProps<BoardView>) {
       return <Mirrors {...props} b={b} />;
     case 'bells':
       return <Bells {...props} b={b} />;
+    case 'scales':
+      return <Scales {...props} b={b} />;
+    case 'statues':
+      return <Statues {...props} b={b} />;
+    case 'inlay':
+      return <Inlay {...props} b={b} />;
+    case 'pour':
+      return <Pour {...props} b={b} />;
   }
 }
 
@@ -77,6 +94,20 @@ export function boardAnswerText(p: Puzzle): string {
       return 'each mirror\'s right angle is drawn faintly.';
     case 'bells':
       return 'the pulls that solve it from here are marked.';
+    case 'scales': {
+      const sc = s as unknown as ScalesSpec;
+      return `weights ${sc.items.map((it, i) => `${it} ${sc.weights[i]}`).join(', ')}; counterweight ${sc.counterweight}.`;
+    }
+    case 'statues': {
+      const st = s as unknown as StatuesSpec;
+      return st.names.map((n, i) => `${n} faces ${FACING[st.solution[i]!]}`).join(', ') + '.';
+    }
+    case 'inlay':
+      return 'where each piece goes is outlined on the board.';
+    case 'pour': {
+      const ps = s as unknown as PourSpec;
+      return `${(pourSolution(ps, ps.start) ?? []).map(pourText).join(', ')}, then offer the urn holding ${ps.target}.`;
+    }
     default:
       return '';
   }
@@ -548,6 +579,278 @@ function Bells({ b, answer, canAct, tap, onMove }: BoardProps<BellsView>) {
         {b.layout === 'grid' ? 'Braziers lit' : 'Bells ringing'}: {b.lit.filter(Boolean).length} of {n}. Pulls: {b.moves}
         {b.moveLimit ? ` of ${b.moveLimit}` : ''}.
       </p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- scales
+
+function Scales({ b, answer, canAct, tap, onMove }: BoardProps<ScalesView>) {
+  const spec = answer?.board as ScalesSpec | undefined;
+  const angle = -b.tilt * 8;
+  return (
+    <>
+      <svg className="board-svg board-scales" viewBox="0 0 320 175" role="img" aria-label={`The scale ${b.tilt === 0 ? 'hangs level' : b.tilt > 0 ? 'sinks on your side' : 'rises on your side'}`}>
+        <rect x="150" y="40" width="20" height="120" className="scales__post" />
+        <rect x="110" y="155" width="100" height="12" rx="3" className="scales__post" />
+        <g transform={`rotate(${angle} 160 40)`} className="scales__beam">
+          <rect x="40" y="36" width="240" height="8" rx="3" />
+          <line x1="60" y1="40" x2="60" y2="100" /> <line x1="260" y1="40" x2="260" y2="100" />
+          <g transform={`rotate(${-angle} 60 100)`}>
+            <path d="M25 100 h70 q-6 18 -35 18 q-29 0 -35 -18 z" className="scales__pan" />
+            <text x="60" y="134" className="scales__label">{b.onPan.filter(Boolean).length} on the pan</text>
+          </g>
+          <g transform={`rotate(${-angle} 260 100)`}>
+            <path d="M225 100 h70 q-6 18 -35 18 q-29 0 -35 -18 z" className="scales__pan" />
+            <rect x="245" y="78" width="30" height="22" rx="3" className="scales__weight" />
+          </g>
+        </g>
+        <circle cx="160" cy="40" r="7" className="scales__pivot" />
+      </svg>
+      <div className="board-items" role="group" aria-label="Items">
+        {b.items.map((it, i) => (
+          <button
+            key={i}
+            type="button"
+            className={`item ${b.onPan[i] ? 'is-on' : ''}`}
+            disabled={!canAct}
+            aria-pressed={b.onPan[i]}
+            onClick={() => {
+              tap('click');
+              onMove({ toggle: i });
+            }}
+          >
+            {it}
+            {(b.known[i] ?? spec?.weights[i]) != null && <span className="item__weight">{b.known[i] ?? spec?.weights[i]}</span>}
+          </button>
+        ))}
+      </div>
+      <p className="board__status">
+        {b.tilt === 0 ? 'The pans hang level.' : b.tilt > 0 ? 'Your pan sinks: too heavy.' : 'Your pan rises: too light.'} Times locked: {b.tries}.{' '}
+        <button
+          type="button"
+          className="btn btn--small btn--primary"
+          disabled={!canAct}
+          onClick={() => {
+            tap('grind');
+            onMove({ weigh: true });
+          }}
+        >
+          Lock the scale
+        </button>
+      </p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- statues
+
+function Statues({ b, answer, canAct, tap, onMove }: BoardProps<StatuesView>) {
+  const spec = answer?.board as StatuesSpec | undefined;
+  const turn = (i: number, back: boolean) => {
+    tap('grind');
+    onMove({ turn: i, ...(back ? { back: true } : {}) });
+  };
+  return (
+    <div className="board-statues" role="group" aria-label="Statues">
+      {b.names.map((n, i) => (
+        <div key={i} className={`statue ${b.fixed[i] ? 'is-fixed' : ''}`}>
+          <svg viewBox="-40 -40 80 80" className="statue__dial" aria-label={`${n} faces ${FACING[b.facing[i]!]}`} role="img">
+            <circle r="34" className="statue__plinth" />
+            {['N', 'E', 'S', 'W'].map((d, k) => (
+              <text key={d} x={[0, 27, 0, -27][k]} y={[-24, 4, 31, 4][k]} className="statue__compass">
+                {d}
+              </text>
+            ))}
+            {spec && <path d="M0 0 L0 -26" transform={`rotate(${spec.solution[i]! * 90})`} className="statue__ghost" />}
+            <g transform={`rotate(${b.facing[i]! * 90})`} className="statue__gaze">
+              <path d="M-9 4 L0 -24 L9 4 Z" />
+              <circle r="9" />
+            </g>
+          </svg>
+          <span className="statue__name">{n}</span>
+          <span className="statue__facing">faces {FACING[b.facing[i]!]}</span>
+          <span className="btn-row">
+            <button type="button" className="btn btn--small" disabled={!canAct || b.fixed[i]} onClick={() => turn(i, true)} aria-label={`Turn ${n} left`}>
+              ⟲
+            </button>
+            <button type="button" className="btn btn--small" disabled={!canAct || b.fixed[i]} onClick={() => turn(i, false)} aria-label={`Turn ${n} right`}>
+              ⟳
+            </button>
+          </span>
+        </div>
+      ))}
+      <p className="board__status">Turns: {b.moves}.</p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- inlay
+
+const PIECE_COLOURS = ['#a8743c', '#6fa89c', '#8f9b5a', '#b0584a', '#8fb4d9', '#c9a24a', '#9a7fb8', '#7a8c99'];
+
+function Inlay({ b, answer, canAct, tap, onMove }: BoardProps<InlayView>) {
+  const [sel, setSel] = useState<number | null>(null);
+  const [rot, setRot] = useState(0);
+  const S = 52;
+  const spec = answer?.board as InlaySpec | undefined;
+  const target = new Set(b.target);
+  const owner = new Map<number, number>();
+  b.placed.forEach((pl, i) => pl && (pieceCells(b, b.pieces[i]!, pl.cell, pl.rot) ?? []).forEach((c) => owner.set(c, i)));
+  const ghost = new Map<number, number>();
+  spec?.solution.forEach((pl, i) => (pieceCells(spec, spec.pieces[i]!, pl.cell, pl.rot) ?? []).forEach((c) => ghost.set(c, i)));
+  const clickCell = (c: number) => {
+    if (!canAct) return;
+    const o = owner.get(c);
+    if (sel === null) {
+      if (o !== undefined && !b.fixed[o]) {
+        setSel(o);
+        setRot(b.placed[o]!.rot);
+      }
+      return;
+    }
+    // The clicked place is where the piece's top-left square goes.
+    const shape = rotateShape(b.pieces[sel]!, rot);
+    const minX = Math.min(...shape.map(([x]) => x));
+    const minY = Math.min(...shape.map(([, y]) => y));
+    const ax = (c % b.cols) - minX;
+    const ay = Math.floor(c / b.cols) - minY;
+    tap('click');
+    onMove({ piece: sel, cell: ay * b.cols + ax, rot });
+    setSel(null);
+  };
+  return (
+    <>
+      <svg className="board-svg board-inlay" viewBox={`0 0 ${b.cols * S} ${b.rows * S}`} role="group" aria-label="The recess">
+        {Array.from({ length: b.cols * b.rows }, (_, c) => {
+          const x = (c % b.cols) * S;
+          const y = Math.floor(c / b.cols) * S;
+          const o = owner.get(c);
+          return (
+            <g key={c} onClick={() => clickCell(c)} className={`inlay__cell ${canAct ? 'is-live' : ''}`} role="button" aria-label={`Place ${c + 1}`}>
+              <rect x={x + 1} y={y + 1} width={S - 2} height={S - 2} className={target.has(c) ? 'inlay__recess' : 'inlay__stone'} />
+              {ghost.has(c) && o === undefined && <rect x={x + 8} y={y + 8} width={S - 16} height={S - 16} fill="none" stroke={PIECE_COLOURS[ghost.get(c)! % 8]} strokeDasharray="3 3" />}
+              {o !== undefined && <rect x={x + 3} y={y + 3} width={S - 6} height={S - 6} rx="3" fill={PIECE_COLOURS[o % 8]} className={`inlay__piece ${b.fixed[o] ? 'is-fixed' : ''} ${sel === o ? 'is-sel' : ''}`} />}
+            </g>
+          );
+        })}
+      </svg>
+      <div className="board-pile" role="group" aria-label="Pieces">
+        {b.pieces.map((pc, i) => {
+          const shape = rotateShape(pc, sel === i ? rot : (b.placed[i]?.rot ?? 0));
+          const xs = shape.map(([x]) => x);
+          const ys = shape.map(([, y]) => y);
+          const minX = Math.min(...xs);
+          const minY = Math.min(...ys);
+          const w = Math.max(...xs) - minX + 1;
+          const h = Math.max(...ys) - minY + 1;
+          return (
+            <button
+              key={i}
+              type="button"
+              className={`pile__piece ${sel === i ? 'is-sel' : ''} ${b.placed[i] ? 'is-placed' : ''}`}
+              disabled={!canAct || b.fixed[i]}
+              aria-pressed={sel === i}
+              aria-label={`Piece ${i + 1}${b.placed[i] ? ', placed' : ''}`}
+              onClick={() => {
+                setSel(sel === i ? null : i);
+                setRot(b.placed[i]?.rot ?? 0);
+              }}
+            >
+              <svg viewBox={`0 0 ${w * 12} ${h * 12}`} width={w * 12} height={h * 12}>
+                {shape.map(([x, y], k) => (
+                  <rect key={k} x={(x - minX) * 12 + 1} y={(y - minY) * 12 + 1} width="10" height="10" fill={PIECE_COLOURS[i % 8]} />
+                ))}
+              </svg>
+            </button>
+          );
+        })}
+      </div>
+      <p className="board__status">
+        {sel === null ? 'Pick a piece, turn it if you like, then click where its top-left square goes.' : `Piece ${sel + 1}: click a place in the recess.`}
+        {sel !== null && (
+          <>
+            <button type="button" className="btn btn--small" onClick={() => setRot((rot + 1) % 4)}>
+              Turn it
+            </button>
+            {b.placed[sel] && (
+              <button
+                type="button"
+                className="btn btn--small"
+                onClick={() => {
+                  onMove({ piece: sel, remove: true });
+                  setSel(null);
+                }}
+              >
+                Lift it out
+              </button>
+            )}
+          </>
+        )}
+      </p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- pour and fill
+
+const LIQUID_COLOUR = { water: '#4fa3c7', wine: '#8a2034', acid: '#9fd14a', quicksilver: '#c9d3da' } as const;
+
+function pourText(step: PourStep): string {
+  if ('fill' in step) return `fill urn ${step.fill + 1}`;
+  if ('empty' in step) return `empty urn ${step.empty + 1}`;
+  return `pour ${step.pour[0] + 1} into ${step.pour[1] + 1}`;
+}
+
+function Pour({ b, canAct, tap, onMove }: BoardProps<PourView>) {
+  const [from, setFrom] = useState<number | null>(null);
+  const max = Math.max(...b.capacities);
+  const colour = LIQUID_COLOUR[b.liquid];
+  return (
+    <>
+      <div className="board-urns" role="group" aria-label="Urns">
+        {b.capacities.map((cap, i) => (
+          <div key={i} className={`urn ${from === i ? 'is-sel' : ''}`}>
+            <button
+              type="button"
+              className="urn__body"
+              style={{ height: `${(cap / max) * 150 + 20}px` }}
+              disabled={!canAct}
+              aria-label={`Urn ${i + 1}: ${b.amounts[i]} of ${cap}${from !== null && from !== i ? `. Pour urn ${from + 1} into it` : ''}`}
+              onClick={() => {
+                if (from === null) setFrom(i);
+                else if (from === i) setFrom(null);
+                else {
+                  tap('drip');
+                  onMove({ pour: [from, i] });
+                  setFrom(null);
+                }
+              }}
+            >
+              <span className="urn__liquid" style={{ height: `${(b.amounts[i]! / cap) * 100}%`, background: colour }} />
+              <span className="urn__amount">{b.amounts[i]}</span>
+            </button>
+            <span className="urn__cap">holds {cap}</span>
+            <span className="btn-row">
+              {b.spring && (
+                <button type="button" className="btn btn--small" disabled={!canAct} onClick={() => onMove({ fill: i })}>
+                  Fill
+                </button>
+              )}
+              <button type="button" className="btn btn--small" disabled={!canAct || !b.amounts[i]} onClick={() => onMove({ empty: i })}>
+                Empty
+              </button>
+              <button type="button" className="btn btn--small btn--primary" disabled={!canAct || !b.amounts[i]} onClick={() => onMove({ offer: i })}>
+                Offer
+              </button>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="board__status">
+        {from === null ? 'Click an urn to pick it up, then the urn to pour into.' : `Pouring from urn ${from + 1}: click another urn.`} The altar wants {b.target}. Moves: {b.moves}.
+      </p>
+      {b.suggest.length > 0 && <p className="puzzle__known-row">Worked out: {b.suggest.map(pourText).join(', ')}.</p>}
     </>
   );
 }

@@ -1377,6 +1377,10 @@ const PUZZLE_NAMES: Record<string, string> = {
   plates: 'plates',
   mirrors: 'mirrors',
   bells: 'bells',
+  scales: 'scales',
+  statues: 'statues',
+  inlay: 'inlay',
+  pour: 'urns',
 };
 
 /** What a wrong answer looks and sounds like, per puzzle kind. */
@@ -1524,9 +1528,16 @@ function chamberWrong(enc: Encounter, s: Session, rs: Ruleset, node: NetNode, ac
   recordFailure(s, who?.id);
   const traps = s.root ? [] : trapsGuarding(enc, s, node.id).filter((t) => ['fail', 'fail5'].includes(triggerOf(rs, t)));
   for (const trap of traps) fireTrap(enc, s, rs, trap, who?.id, opts);
-  if (!traps.length && (p.kind === 'plates' || p.kind === 'mirrors') && rs.trapDamage) {
+  if (!traps.length && ['plates', 'mirrors', 'scales', 'pour'].includes(p.kind) && rs.trapDamage) {
     const d = rs.trapDamage(node.tier, enc);
-    const what = p.kind === 'plates' ? `Darts hiss from the walls at ${who?.name ?? 'whoever stepped there'}` : 'Burning oil spatters the nearest of you';
+    const what =
+      p.kind === 'plates'
+        ? `Darts hiss from the walls at ${who?.name ?? 'whoever stepped there'}`
+        : p.kind === 'mirrors'
+          ? 'Burning oil spatters the nearest of you'
+          : p.kind === 'scales'
+            ? 'The floor drops away under whoever stands by the scale'
+            : 'The altar spits back what it was given';
     pushLog(s, 'failure', 'chamber-trap', `${what}: DC ${d.saveDc} Dexterity save or ${d.count}d${d.die} damage, half on a success.`, { nodeId: node.id });
   }
   if (s.failures === enc.failureThreshold) {

@@ -22,6 +22,10 @@ export const PUZZLE_KINDS: { id: PuzzleKind; label: string; help: string; arcane
   { id: 'plates', group: 'chamber', label: 'Pressure plates', help: 'Cross a floor of carved plates. Only some glyphs are safe; the rest spring a trap.', arcane: true, hintCheck: 'Wisdom (Perception) or Intelligence (Investigation)', hintText: 'Dust lies undisturbed on another safe plate' },
   { id: 'mirrors', group: 'chamber', label: 'Mirrors and beams', help: 'Turn the mirrors so the beam lights every gem, and keep it off the oil jars.', arcane: true, hintCheck: 'Intelligence (Arcana)', hintText: 'Scorch marks show the angle another mirror once stood at' },
   { id: 'bells', group: 'chamber', label: 'Bell pulls', help: 'Each rope sounds its own bell and its neighbours. Make every bell ring at once.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'Wear on the ropes shows another that must be pulled' },
+  { id: 'scales', group: 'chamber', label: 'Scales', help: 'Set items of hidden weight on a scale until it balances the counterweight, then lock it.', arcane: true, hintCheck: 'Strength (Athletics) or Intelligence (Investigation)', hintText: 'Hefting it carefully, you judge another item\'s weight' },
+  { id: 'statues', group: 'chamber', label: 'Statues', help: 'Turn each statue to face where the clue says.', arcane: true, hintCheck: 'Intelligence (Religion or History) or Wisdom (Insight)', hintText: 'Wear on the plinth shows where another statue once faced' },
+  { id: 'inlay', group: 'chamber', label: 'Shape inlay', help: 'Fit carved pieces into a recess, turning them, with no gap and nothing left over.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'Matching tool marks show where another piece belongs' },
+  { id: 'pour', group: 'chamber', label: 'Pour and fill', help: 'Pour between urns of fixed sizes to set an exact measure on the altar.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Medicine)', hintText: 'You work out the next pours' },
   { id: 'runes', group: 'arcane', label: 'Rune sequence', help: 'Touch the glowing runes in the right order.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
   { id: 'rings', group: 'arcane', label: 'Rotating rings', help: 'Turn the rings until their symbols line up.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
   { id: 'riddle', group: 'arcane', label: 'Command word', help: 'Speak the answer to a riddle.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
@@ -43,6 +47,10 @@ const DEFAULT_WRONG: Partial<Record<PuzzleKind, WrongCost>> = {
   plates: 'failure',
   mirrors: 'failure',
   bells: 'none',
+  scales: 'failure',
+  statues: 'none',
+  inlay: 'none',
+  pour: 'failure',
 };
 export const WRONG_COSTS: { id: WrongCost; label: string; help: string }[] = [
   { id: 'none', label: 'Nothing but time', help: 'Wrong moves cost nothing.' },
