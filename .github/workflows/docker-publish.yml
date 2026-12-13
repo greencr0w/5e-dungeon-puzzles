@@ -18,9 +18,12 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
+# Merges that land close together queue up instead of cancelling each other.
+# A cancelled run shows as a red X on main even though nothing is broken, and
+# the queued run still publishes the newest commit as latest.
 concurrency:
   group: docker-publish-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   IMAGE: ghcr.io/${{ github.repository_owner }}/5e-dungeon-puzzles
