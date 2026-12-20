@@ -34,6 +34,8 @@ export const SESSION_FORMAT_VERSION = 2;
 export interface Opts {
   rng?: Rng;
   now?: number;
+  /** The GM made this move for the table (two hands: counts as nobody in particular). */
+  gm?: boolean;
 }
 
 // ---------------------------------------------------------------- helpers
@@ -1637,6 +1639,9 @@ const PUZZLE_NAMES: Record<string, string> = {
   ferry: 'ferry',
   weave: 'lattice',
   stones: 'stones',
+  arrange: 'pieces',
+  linked: 'rings',
+  twin: 'levers',
   tiles: 'seal',
 };
 
@@ -1813,7 +1818,7 @@ export function puzzleMove(enc: Encounter, session: Session, rs: Ruleset, nodeId
   if (ns0.puzzleSolved || ns0.unlocked) throw new Error('Already solved');
   const block = attemptBlock(enc, session, nodeId, actor);
   if (block && block !== 'puzzle') throw new Error(`Cannot work ${node.name}: ${block}`);
-  const res = applyMove(p, ns0.board, move, ns0.hints ?? 0);
+  const res = applyMove(p, ns0.board, move, ns0.hints ?? 0, { actor: opts.gm ? undefined : actor, now: opts.now });
   const s = clone(session);
   const ns = st(s, node);
   ns.board = res.state;

@@ -33,7 +33,7 @@ export function Help() {
             <strong>The Ferryman's Rest</strong>: the ferry crossing, the reed lattice and the hag's stones, with complications every four rounds.
           </li>
           <li>
-            <strong>Demos</strong>: <em>The Drowned Shrine</em> and <em>The Alchemist's Vault</em> have every chamber puzzle at least once.
+            <strong>Demos</strong>: <em>The Drowned Shrine</em>, <em>The Alchemist's Vault</em> and <em>The Hall of Two Hands</em> have every chamber puzzle at least once.
           </li>
         </ul>
 
@@ -55,6 +55,17 @@ export function Help() {
           <li><strong>Ferry crossing</strong>: get everything over the water in a small punt without leaving the wrong two alone together.</li>
           <li><strong>Reed lattice</strong>: push reeds through so each row and column matches the knots beside it; a picture appears.</li>
           <li><strong>Hag's stones</strong>: beat a guardian who never makes a mistake at a game of taking stones.</li>
+          <li>
+            <strong>Arrange</strong>: set pieces in slots. One slot is "pick the right door"; numbered slots are "put these in order"; named slots are "match
+            each to its owner". Pieces can be judged as they are placed, or all at once when the party presents them, with a pass mark (three of five lies
+            answered) and pieces that can be used more than once. Decoys fit nowhere, and a slot can be one that must stay empty. Built for bringing logic puzzles
+            over from your own adventures.
+          </li>
+          <li><strong>Linked rings</strong>: each lever turns several rings a notch; bring every mark to the top. You choose which rings each lever turns.</li>
+          <li>
+            <strong>Two hands</strong>: two levers that must come down within a second or two of each other, pulled by two different players. A lever pulled
+            alone counts as a wrong move.
+          </li>
           <li><strong>Riddles</strong> and the arcane and mechanical lock puzzles work on any feature too.</li>
         </ul>
 

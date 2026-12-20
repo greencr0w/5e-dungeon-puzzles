@@ -29,6 +29,9 @@ export const PUZZLE_KINDS: { id: PuzzleKind; label: string; help: string; arcane
   { id: 'ferry', group: 'chamber', label: 'Ferry crossing', help: 'Get everything across the water in a small punt, never leaving the wrong two alone together.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Survival)', hintText: 'You work out the next crossing' },
   { id: 'weave', group: 'chamber', label: 'Reed lattice', help: 'Push reeds through a woven screen so every row and column matches the knots cut beside it. The picture opens the way.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Perception)', hintText: 'A worn reed shows where another goes' },
   { id: 'stones', group: 'chamber', label: "Hag's stones", help: 'Play a take-away game of stones against the guardian, who never makes a mistake. Win it.', arcane: true, hintCheck: 'Intelligence (Investigation) or Wisdom (Insight)', hintText: 'You see the winning take' },
+  { id: 'arrange', group: 'chamber', label: 'Arrange', help: 'Set pieces in their places: heads on plinths, banners in order, evidence against each lie, the one true door.', arcane: true, hintCheck: 'Intelligence (Investigation or History) or Wisdom (Insight)', hintText: 'You are sure of one: it settles into place' },
+  { id: 'linked', group: 'chamber', label: 'Linked rings', help: 'Each lever turns several stone rings a notch at once. Bring every mark to the top.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'You work out the next pulls' },
+  { id: 'twin', group: 'chamber', label: 'Two hands', help: 'Two levers, out of sight of each other, must be pulled at the same moment by two people.', arcane: true, hintCheck: 'Intelligence (Investigation)', hintText: 'The levers are worn by two hands at once: both must come down together' },
   { id: 'runes', group: 'arcane', label: 'Rune sequence', help: 'Touch the glowing runes in the right order.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
   { id: 'rings', group: 'arcane', label: 'Rotating rings', help: 'Turn the rings until their symbols line up.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
   { id: 'riddle', group: 'arcane', label: 'Command word', help: 'Speak the answer to a riddle.', arcane: true, hintCheck: 'Intelligence (Arcana)' },
@@ -58,6 +61,9 @@ const DEFAULT_WRONG: Partial<Record<PuzzleKind, WrongCost>> = {
   ferry: 'none',
   weave: 'none',
   stones: 'clock',
+  arrange: 'failure',
+  linked: 'none',
+  twin: 'failure',
 };
 export const WRONG_COSTS: { id: WrongCost; label: string; help: string }[] = [
   { id: 'none', label: 'Nothing but time', help: 'Wrong moves cost nothing.' },

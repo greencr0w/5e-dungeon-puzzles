@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ELEMENTS, MURAL_PICTURES, PLATE_GLYPHS, WEAVE_PICTURES, PUZZLE_KINDS, PUZZLE_MODES, RIDDLES, WRONG_COSTS, isBoardKind, puzzleProblems, randomBoard, randomPuzzle, scrambleTiles, wrongCost } from '../../engine';
-import type { BoardKind, BoardOptions, Puzzle, PuzzleKind } from '../../engine';
+import { ELEMENTS, arrangeSolution, linkedSolution, MURAL_PICTURES, PLATE_GLYPHS, WEAVE_PICTURES, PUZZLE_KINDS, PUZZLE_MODES, RIDDLES, WRONG_COSTS, isBoardKind, puzzleProblems, randomBoard, randomPuzzle, scrambleTiles, wrongCost } from '../../engine';
+import type { ArrangeSpec, BoardKind, BoardOptions, LinkedSpec, Puzzle, PuzzleKind, TwinSpec } from '../../engine';
 import { RuneGlyph, answerText } from './PuzzlePanel';
 
 /** Editor for a part's puzzle: kind, how it combines with the check, the clue and the answer. */
@@ -153,6 +153,13 @@ export function PuzzleEditor({ puzzle, arcane = true, onChange }: { puzzle: Puzz
 
 /** Size and flavour of a chamber puzzle. Every change deals a fresh, solvable board. */
 function BoardOptionsEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: Puzzle): void }) {
+  if (puzzle.kind === 'arrange') return <ArrangeEditor puzzle={puzzle} onChange={onChange} />;
+  if (puzzle.kind === 'linked') return <LinkedEditor puzzle={puzzle} onChange={onChange} />;
+  if (puzzle.kind === 'twin') return <TwinEditor puzzle={puzzle} onChange={onChange} />;
+  return <DealtBoardEditor puzzle={puzzle} onChange={onChange} />;
+}
+
+function DealtBoardEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: Puzzle): void }) {
   const kind = puzzle.kind as BoardKind;
   const b = (puzzle.board ?? {}) as unknown as Record<string, unknown>;
   const deal = (o: BoardOptions, keep: Record<string, unknown> = {}) => {
@@ -378,4 +385,201 @@ function NumberList({ puzzle, onChange }: { puzzle: Puzzle; onChange(seq: number
 
 function toTiles(r: { tiles: number[]; solution: number[] }): Partial<Puzzle> {
   return { tiles: r.tiles, sequence: r.solution };
+}
+
+/** Lines of text, one piece per line, kept as typed until they parse. */
+function LinesField({ label, hint, lines, onChange }: { label: string; hint?: string; lines: string[]; onChange(lines: string[]): void }) {
+  const [text, setText] = useState(lines.join('\n'));
+  useEffect(() => {
+    if (text.split('\n').map((l) => l.trim()).filter(Boolean).join('\n') !== lines.join('\n')) setText(lines.join('\n'));
+  }, [lines.join('\n')]);
+  return (
+    <label className="field">
+      {label} {hint && <span className="hint">({hint})</span>}
+      <textarea
+        rows={Math.max(3, Math.min(10, lines.length + 1))}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onChange(
+            e.target.value
+              .split('\n')
+              .map((l) => l.trim())
+              .filter(Boolean),
+          );
+        }}
+      />
+    </label>
+  );
+}
+
+/** Arrange: the pieces, the slots and what each slot takes. Written by hand, not dealt. */
+function ArrangeEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: Puzzle): void }) {
+  const b = (puzzle.board ?? randomBoard('arrange').board) as ArrangeSpec;
+  const set = (patch: Partial<ArrangeSpec>) => onChange({ ...puzzle, board: { ...b, ...patch } as unknown as Puzzle['board'] });
+  const sol = arrangeSolution(b);
+  const setTokens = (tokens: string[]) => {
+    const tk = tokens.slice(0, 12);
+    set({ tokens: tk, slots: b.slots.map((sl) => ({ ...sl, accept: sl.accept.filter((t) => t < tk.length) })) });
+  };
+  const setSlots = (labels: string[]) => set({ slots: labels.slice(0, 10).map((label, i) => ({ label, accept: b.slots[i]?.accept ?? [] })) });
+  const toggle = (slot: number, token: number) =>
+    set({ slots: b.slots.map((sl, i) => (i !== slot ? sl : { ...sl, accept: sl.accept.includes(token) ? sl.accept.filter((t) => t !== token) : [...sl.accept, token].sort((x, y) => x - y) })) });
+  return (
+    <div className="field arrange-edit">
+      <div className="btn-row">
+        <LinesField label="Pieces" hint="one per line; decoys too" lines={b.tokens} onChange={setTokens} />
+        <LinesField label="Slots" hint="one per line, in order" lines={b.slots.map((s) => s.label)} onChange={setSlots} />
+      </div>
+      <div className="arrange-edit__slots">
+        <span className="hint">Tick the right piece (or pieces) for each slot. A slot with none ticked must be left empty.</span>
+        {b.slots.map((sl, si) => (
+          <div key={si} className="arrange-edit__slot">
+            <strong>
+              {sl.label} {sl.accept.length === 0 && <span className="hint">(stays empty)</span>}
+            </strong>
+            <span className="arrange-edit__choices">
+              {b.tokens.map((t, ti) => (
+                <label key={ti} className="check">
+                  <input type="checkbox" checked={sl.accept.includes(ti)} onChange={() => toggle(si, ti)} /> {t}
+                </label>
+              ))}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="btn-row">
+        <label className="field field--inline">
+          Judged
+          <select value={b.check} onChange={(e) => set({ check: e.target.value as ArrangeSpec['check'] })}>
+            <option value="each">as each piece is placed (wrong ones bounce back)</option>
+            <option value="commit">when the party presents the whole arrangement</option>
+          </select>
+        </label>
+        {b.check === 'commit' && (
+          <>
+            <label className="field field--inline">
+              Right slots needed <span className="hint">(0 = all)</span>
+              <input type="number" min={0} max={b.slots.length} value={b.need ?? 0} onChange={(e) => set({ need: Math.max(0, Math.min(b.slots.length, Math.trunc(Number(e.target.value)) || 0)) })} />
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={!!b.showCount} onChange={(e) => set({ showCount: e.target.checked })} /> Say how many were right
+            </label>
+          </>
+        )}
+        <label className="check">
+          <input type="checkbox" checked={!!b.reuse} onChange={(e) => set({ reuse: e.target.checked })} /> A piece can go in more than one slot
+        </label>
+        <label className="field field--inline">
+          A slot is called a
+          <input value={b.slotNoun ?? ''} placeholder="slot" maxLength={20} onChange={(e) => set({ slotNoun: e.target.value || undefined })} />
+        </label>
+      </div>
+      {sol && (
+        <p className="hint">
+          One right arrangement: {b.slots.map((sl, i) => `${sl.label}: ${sol[i] === null ? 'empty' : b.tokens[sol[i]!]}`).join('; ')}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Linked rings: ring names, notches, which rings each lever turns, and where the marks start. */
+function LinkedEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: Puzzle): void }) {
+  const b = (puzzle.board ?? randomBoard('linked').board) as LinkedSpec;
+  const set = (patch: Partial<LinkedSpec>) => onChange({ ...puzzle, board: { ...b, ...patch } as unknown as Puzzle['board'] });
+  const sol = linkedSolution(b, b.start);
+  const setRings = (rings: string[]) => {
+    const r = rings.slice(0, 5);
+    set({ rings: r, start: r.map((_, i) => b.start[i] ?? 0), levers: b.levers.map((l) => ({ ...l, turns: l.turns.filter((t) => t < r.length) })) });
+  };
+  const setLevers = (names: string[]) => set({ levers: names.slice(0, 5).map((name, i) => ({ name, turns: b.levers[i]?.turns ?? [0] })) });
+  const toggle = (lever: number, ring: number) =>
+    set({ levers: b.levers.map((l, i) => (i !== lever ? l : { ...l, turns: l.turns.includes(ring) ? l.turns.filter((t) => t !== ring) : [...l.turns, ring].sort((x, y) => x - y) })) });
+  return (
+    <div className="field arrange-edit">
+      <div className="btn-row">
+        <LinesField label="Rings" hint="outermost first" lines={b.rings} onChange={setRings} />
+        <LinesField label="Levers" lines={b.levers.map((l) => l.name)} onChange={setLevers} />
+      </div>
+      <div className="arrange-edit__scroll">
+      <table className="arrange-edit__grid">
+        <thead>
+          <tr>
+            <th>Rings each lever turns</th>
+            {b.rings.map((r, i) => (
+              <th key={i}>{r}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {b.levers.map((l, li) => (
+            <tr key={li}>
+              <th>{l.name}</th>
+              {b.rings.map((_, ri) => (
+                <td key={ri}>
+                  <input type="checkbox" aria-label={`${l.name} turns ${b.rings[ri]}`} checked={l.turns.includes(ri)} onChange={() => toggle(li, ri)} />
+                </td>
+              ))}
+            </tr>
+          ))}
+          <tr>
+            <th>Mark starts this many notches past the top</th>
+            {b.rings.map((_, ri) => (
+              <td key={ri}>
+                <input
+                  type="number"
+                  min={0}
+                  max={b.notches - 1}
+                  value={b.start[ri] ?? 0}
+                  onChange={(e) => set({ start: b.rings.map((__, k) => (k === ri ? Math.max(0, Math.min(b.notches - 1, Math.trunc(Number(e.target.value)) || 0)) : (b.start[k] ?? 0))) })}
+                />
+              </td>
+            ))}
+          </tr>
+        </tbody>
+      </table>
+      </div>
+      <div className="btn-row">
+        <label className="field field--inline">
+          Notches per ring
+          <input type="number" min={2} max={12} value={b.notches} onChange={(e) => set({ notches: Math.max(2, Math.min(12, Math.trunc(Number(e.target.value)) || 6)), start: b.start.map((x) => x % Math.max(2, Math.min(12, Math.trunc(Number(e.target.value)) || 6))) })} />
+        </label>
+        <label className="field field--inline">
+          Pull limit <span className="hint">(0 = none)</span>
+          <input type="number" min={0} max={99} value={b.moveLimit ?? 0} onChange={(e) => set({ moveLimit: Math.max(0, Math.trunc(Number(e.target.value)) || 0) })} />
+        </label>
+        <button type="button" className="btn btn--small" onClick={() => onChange({ ...puzzle, ...randomBoard('linked', Math.random, { rings: b.rings.length, notches: b.notches }) })}>
+          Deal random rings
+        </button>
+      </div>
+      {sol && <p className="hint">Shortest answer: {sol.length} pulls ({b.levers.map((l, i) => [l.name, sol.filter((x) => x === i).length] as const).filter(([, n]) => n).map(([n, k]) => `${n} ×${k}`).join(', ')}).</p>}
+    </div>
+  );
+}
+
+/** Two hands: lever names, how close the pulls must be, and whether one person may pull both. */
+function TwinEditor({ puzzle, onChange }: { puzzle: Puzzle; onChange(p: Puzzle): void }) {
+  const b = (puzzle.board ?? randomBoard('twin').board) as TwinSpec;
+  const set = (patch: Partial<TwinSpec>) => onChange({ ...puzzle, board: { ...b, ...patch } as unknown as Puzzle['board'] });
+  return (
+    <div className="field">
+      <div className="btn-row">
+        {[0, 1].map((i) => (
+          <label key={i} className="field field--inline">
+            Lever {i + 1}
+            <input value={b.levers[i]} maxLength={40} onChange={(e) => set({ levers: (i === 0 ? [e.target.value, b.levers[1]] : [b.levers[0], e.target.value]) as [string, string] })} />
+          </label>
+        ))}
+        <label className="field field--inline">
+          Seconds between pulls
+          <input type="number" min={0.5} max={5} step={0.5} value={b.window} onChange={(e) => set({ window: Math.max(0.5, Math.min(5, Number(e.target.value) || 2)) })} />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={!!b.sameHand} onChange={(e) => set({ sameHand: e.target.checked })} /> One player may pull both (one shared screen)
+        </label>
+      </div>
+      <p className="hint">A pull left waiting longer than that counts as a wrong move when the next pull comes, so traps guarding this part fire then. Online, allow 2 seconds or more for lag.</p>
+    </div>
+  );
 }

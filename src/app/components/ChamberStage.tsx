@@ -21,6 +21,9 @@ const KIND_ICON: Record<string, string> = {
   ferry: 'face/canoe',
   weave: 'face/reed',
   stones: 'face/stone-pile',
+  arrange: 'face/stone-tablet',
+  linked: 'face/gears',
+  twin: 'face/shaking-hands',
   runes: 'module/security',
 };
 

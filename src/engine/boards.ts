@@ -17,8 +17,11 @@ export * from './boards2';
 export * from './boards3';
 import { applyMove3, boardMaxHints3, boardProblems3, boardView3, initialBoard3, isBoard3Kind, randomBoard3, readBoard3 } from './boards3';
 import type { Board3Options, Board3Spec, Board3State, Board3View } from './boards3';
+export * from './boards4';
+import { applyMove4, boardMaxHints4, boardProblems4, boardView4, initialBoard4, isBoard4Kind, randomBoard4, readBoard4 } from './boards4';
+import type { Board4Options, Board4Spec, Board4State, Board4View, MoveContext } from './boards4';
 
-export const BOARD_KINDS: BoardKind[] = ['memory', 'chimes', 'mural', 'channels', 'plates', 'mirrors', 'bells', 'scales', 'statues', 'inlay', 'pour', 'ferry', 'weave', 'stones'];
+export const BOARD_KINDS: BoardKind[] = ['memory', 'chimes', 'mural', 'channels', 'plates', 'mirrors', 'bells', 'scales', 'statues', 'inlay', 'pour', 'ferry', 'weave', 'stones', 'arrange', 'linked', 'twin'];
 export const isBoardKind = (k: string): k is BoardKind => (BOARD_KINDS as string[]).includes(k);
 
 // ---------------------------------------------------------------- designs
@@ -104,7 +107,7 @@ export interface BellsSpec {
   moveLimit?: number;
 }
 
-export type BoardSpec = MemorySpec | ChimesSpec | MuralSpec | ChannelsSpec | PlatesSpec | MirrorsSpec | BellsSpec | Board2Spec | Board3Spec;
+export type BoardSpec = MemorySpec | ChimesSpec | MuralSpec | ChannelsSpec | PlatesSpec | MirrorsSpec | BellsSpec | Board2Spec | Board3Spec | Board4Spec;
 
 // ---------------------------------------------------------------- states
 
@@ -146,7 +149,7 @@ export interface BellsState {
   moves: number;
 }
 
-export type BoardState = MemoryState | ChimesState | MuralState | ChannelsState | PlatesState | MirrorsState | BellsState | Board2State | Board3State;
+export type BoardState = MemoryState | ChimesState | MuralState | ChannelsState | PlatesState | MirrorsState | BellsState | Board2State | Board3State | Board4State;
 
 // ---------------------------------------------------------------- player views
 
@@ -239,7 +242,7 @@ export interface BellsView {
   suggest: number[];
 }
 
-export type BoardView = MemoryView | ChimesView | MuralView | ChannelsView | PlatesView | MirrorsView | BellsView | Board2View | Board3View;
+export type BoardView = MemoryView | ChimesView | MuralView | ChannelsView | PlatesView | MirrorsView | BellsView | Board2View | Board3View | Board4View;
 
 // ---------------------------------------------------------------- names for things
 
@@ -468,6 +471,7 @@ const spec = <T extends BoardSpec>(p: Puzzle) => p.board as T;
 /** The state a board starts in. */
 export function initialBoard(p: Puzzle): BoardState {
   if (isBoard3Kind(p.kind)) return initialBoard3(p);
+  if (isBoard4Kind(p.kind)) return initialBoard4(p);
   switch (p.kind) {
     case 'memory': {
       const s = spec<MemorySpec>(p);
@@ -493,6 +497,7 @@ export function initialBoard(p: Puzzle): BoardState {
 /** How many hints a board can give. Never enough to solve it outright. */
 export function boardMaxHints(p: Puzzle): number {
   if (isBoard3Kind(p.kind)) return p.board ? boardMaxHints3(p) : 0;
+  if (isBoard4Kind(p.kind)) return p.board ? boardMaxHints4(p) : 0;
   if (!p.board) return 0;
   switch (p.kind) {
     case 'memory':
@@ -519,6 +524,7 @@ export function boardMaxHints(p: Puzzle): number {
 /** What players see. `hints` is the number of hints earned; `solved` shows everything. */
 export function boardView(p: Puzzle, state: BoardState | undefined, hints: number, solved: boolean): BoardView {
   if (isBoard3Kind(p.kind)) return boardView3(p, state as Board3State | undefined, hints, solved);
+  if (isBoard4Kind(p.kind)) return boardView4(p, state as Board4State | undefined, hints, solved);
   const st = state ?? initialBoard(p);
   const h = Math.max(0, Math.min(hints, boardMaxHints(p)));
   switch (p.kind) {
@@ -657,8 +663,9 @@ const int = (v: unknown, what: string): number => {
 };
 
 /** Applies one player move. Throws on a move that isn't possible. */
-export function applyMove(p: Puzzle, state: BoardState | undefined, move: unknown, hints: number): MoveResult {
+export function applyMove(p: Puzzle, state: BoardState | undefined, move: unknown, hints: number, ctx: MoveContext = {}): MoveResult {
   if (isBoard3Kind(p.kind)) return applyMove3(p, state as Board3State | undefined, move, hints) as MoveResult;
+  if (isBoard4Kind(p.kind)) return applyMove4(p, state as Board4State | undefined, move, hints, ctx) as MoveResult;
   const st = structuredClone(state ?? initialBoard(p));
   const m = (move && typeof move === 'object' ? move : {}) as Record<string, unknown>;
   const h = Math.max(0, Math.min(hints, boardMaxHints(p)));
@@ -801,6 +808,7 @@ export function applyMove(p: Puzzle, state: BoardState | undefined, move: unknow
 export function boardProblems(p: Puzzle): string[] {
   if (isBoard2Kind(p.kind)) return p.board ? boardProblems2(p) : ['The puzzle has no board.'];
   if (isBoard3Kind(p.kind)) return p.board ? boardProblems3(p) : ['The puzzle has no board.'];
+  if (isBoard4Kind(p.kind)) return p.board ? boardProblems4(p) : ['The puzzle has no board.'];
   const out: string[] = [];
   const b = p.board as unknown as Record<string, unknown> | undefined;
   if (!b) return ['The puzzle has no board.'];
@@ -904,7 +912,7 @@ function shuffle<T>(a: T[], rnd: Rnd): T[] {
   return out;
 }
 
-export interface BoardOptions extends Board2Options, Omit<Board3Options, 'cols' | 'rows' | 'count'> {
+export interface BoardOptions extends Board2Options, Omit<Board3Options, 'cols' | 'rows' | 'count'>, Board4Options {
   cols?: number;
   rows?: number;
   size?: number;
@@ -917,6 +925,7 @@ export interface BoardOptions extends Board2Options, Omit<Board3Options, 'cols' 
 export function randomBoard(kind: BoardKind, rnd: Rnd = Math.random, o: BoardOptions = {}): { board: BoardSpec; clue: string } {
   if (isBoard2Kind(kind)) return randomBoard2(kind, rnd, o);
   if (isBoard3Kind(kind)) return randomBoard3(kind, rnd, o);
+  if (isBoard4Kind(kind)) return randomBoard4(kind, rnd, o);
   switch (kind) {
     case 'memory': {
       const cols = o.cols ?? 4;
@@ -1117,6 +1126,7 @@ function randomMirrors(rnd: Rnd, o: BoardOptions): { board: MirrorsSpec; clue: s
 export function readBoard(kind: BoardKind, raw: unknown): BoardSpec | undefined {
   if (isBoard2Kind(kind)) return readBoard2(kind, raw);
   if (isBoard3Kind(kind)) return readBoard3(kind, raw);
+  if (isBoard4Kind(kind)) return readBoard4(kind, raw);
   if (!raw || typeof raw !== 'object') return undefined;
   const r = raw as Record<string, unknown>;
   const ints = (v: unknown, max = 100) => (Array.isArray(v) ? v.slice(0, max).map((x) => Math.trunc(Number(x)) || 0) : []);
