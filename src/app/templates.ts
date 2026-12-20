@@ -1,7 +1,7 @@
 import { addNode, createEncounter, seededRng } from '../engine';
 import type { Encounter, NetNode, Objective, Rng, Ruleset } from '../engine';
 import { CHAMBER_TUTORIAL_NAME, FEN_TEMPLATES } from './fen';
-import { demoChamber, demoEncounter, demoVault, heistEncounter, wardedDemoEncounter } from './sample';
+import { demoChamber, demoEncounter, demoHall, demoVault, heistEncounter, wardedDemoEncounter } from './sample';
 
 /**
  * Ready-made sample locks for the library, each built to show off a group of
@@ -385,6 +385,7 @@ const LOCK_SAMPLES: Template[] = [
 const DEMOS: Template[] = [
   { id: 'demo-shrine', group: 'demo', rulesetId: 'dnd5e-dungeon', name: 'Demo: The Drowned Shrine', build: demoChamber, description: 'One of each of the first seven chamber puzzles, a doom clock, a trap and a riddle door.', shows: ['Memory tiles', 'Echo chimes', 'Sliding mural', 'Channels', 'Pressure plates', 'Mirrors and beams', 'Bell pulls', 'Riddle door'] },
   { id: 'demo-vault', group: 'demo', rulesetId: 'dnd5e-dungeon', name: "Demo: The Alchemist's Vault", build: demoVault, description: 'Scales, statues, shape inlay and pour and fill behind a riddle door, with choking fumes.', shows: ['Scales', 'Statues', 'Shape inlay', 'Pour and fill', 'Riddle door'] },
+  { id: 'demo-hall', group: 'demo', rulesetId: 'dnd5e-dungeon', name: 'Demo: The Hall of Two Hands', build: demoHall, description: 'Arrange (match crowns to thrones, hang banners in order), linked rings and two hands behind a riddle door.', shows: ['Arrange', 'Linked rings', 'Two hands', 'Riddle door'] },
   { id: 'demo-lock', group: 'lock', name: 'Demo lock', build: demoEncounter, description: 'A lock that uses every part type.', shows: ['Every part type'] },
   { id: 'demo-warded', group: 'lock', name: "Demo: The Archmage's Coffer", build: wardedDemoEncounter, description: 'A wizard\'s coffer with an Arcane Lock, a Glyph of Warding, an Alarm, an illusion and gnomish techno-arcana.', shows: ['Wards', 'Detect Magic', 'Dispel Magic', 'Techno-arcana'] },
   { id: 'demo-heist', group: 'lock', name: 'Demo heist', build: heistEncounter, description: 'A heist with planning, complications, tells, the timing bar and edge puzzles.', shows: ['Planning', 'Complications', 'Tells', 'Timing bar', 'Edge puzzles'] },

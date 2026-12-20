@@ -225,7 +225,7 @@ function applyOneInner(enc: Encounter, session: Session, rs: Ruleset, action: Ac
     case 'solvePuzzle':
       return S.spendTime(enc, S.solvePuzzle(enc, session, rs, String(action.nodeId), action.answer, actor, o), rs, o);
     case 'puzzleMove':
-      return S.puzzleMove(enc, session, rs, String(action.nodeId), action.move, actor, o);
+      return S.puzzleMove(enc, session, rs, String(action.nodeId), action.move, actor, { ...o, gm: ctx.role === 'gm' });
     case 'gmResetBoard':
       return S.gmResetBoard(enc, session, String(action.nodeId));
     case 'treatLock':

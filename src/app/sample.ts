@@ -356,3 +356,86 @@ export function demoVault(ruleset: Ruleset): Encounter {
   const objectives: Encounter['objectives'] = [{ id: 'goal-vault', kind: 'root', label: 'Open the Vault Door', rewards: [{ kind: 'loot', title: 'The notebook', text: 'Half the alchemist\'s life\'s work, and the name of the patron who paid for it.' }] }];
   return { ...enc, objectives, settings: { ...enc.settings, traceRounds: 25 }, loot: 'The vault and its shelves of jars.' };
 }
+
+/**
+ * A demo for the fourth set: arrange (matching and ordering), linked rings and
+ * two hands, behind a riddle door. Original content.
+ */
+export function demoHall(ruleset: Ruleset): Encounter {
+  const rnd = seeded(20261220);
+  let enc = createEncounter(ruleset, 'Demo: The Hall of Two Hands');
+  enc = { ...enc, nodes: enc.nodes.map((n) => ({ ...n, name: 'The Bronze Gate', position: { x: 480, y: 0 } })) };
+  const ids: Record<string, string> = { entry: enc.nodes[0]!.id };
+  const rings = randomBoard('linked', rnd, { rings: 3, notches: 6 });
+  const specs: Spec[] = [
+    ['thrones', 'directory', 'entry', 0, 160, {
+      name: 'The Four Thrones',
+      tier: 2,
+      content: 'Each crown blazes as it settles. Behind the last throne, a niche opens on a purse of 40 gp.',
+      puzzle: {
+        kind: 'arrange',
+        mode: 'hints',
+        onWrong: 'failure',
+        clue: 'Four empty thrones, four crowns on the floor. Carved on the dais: "The warlord wore what he forged. The healer wore what she grew. The miser wore what he hoarded. The poet wore what she saw through."',
+        board: {
+          tokens: ['Iron crown', 'Crown of thorns', 'Gold crown', 'Glass crown'],
+          slots: [
+            { label: "The warlord's throne", accept: [0] },
+            { label: "The healer's throne", accept: [1] },
+            { label: "The miser's throne", accept: [2] },
+            { label: "The poet's throne", accept: [3] },
+          ],
+          check: 'each',
+          slotNoun: 'throne',
+        },
+      },
+    }],
+    ['banners', 'directory', 'entry', 320, 160, {
+      name: 'The Banner Wall',
+      tier: 2,
+      puzzle: {
+        kind: 'arrange',
+        mode: 'hints',
+        onWrong: 'clock',
+        clue: 'Five hooks on the wall, numbered one to five, and six banners in a heap. A plaque: "Hang the banners of the four wars in the order they were fought, and leave one hook bare for the war that never came. The wolf came before the stag. The raven was last. The boar came straight after the wolf. The fifth hook waits." One banner, a white dove, belongs to no war.',
+        board: {
+          tokens: ['Wolf banner', 'Stag banner', 'Boar banner', 'Raven banner', 'White dove'],
+          slots: [
+            { label: 'Hook one', accept: [0] },
+            { label: 'Hook two', accept: [2] },
+            { label: 'Hook three', accept: [1] },
+            { label: 'Hook four', accept: [3] },
+            { label: 'Hook five', accept: [] },
+          ],
+          check: 'commit',
+          showCount: true,
+          slotNoun: 'hook',
+        },
+      },
+    }],
+    ['rings', 'directory', 'entry', 640, 160, { name: 'The Wheel Floor', tier: 2, puzzle: { kind: 'linked', mode: 'hints', clue: rings.clue, board: rings.board } }],
+    ['hands', 'directory', 'entry', 960, 160, {
+      name: 'The Parted Arch',
+      tier: 1,
+      content: 'The stone hands meet and the arch folds open.',
+      puzzle: { kind: 'twin', mode: 'hints', onWrong: 'failure', clue: 'The passage splits around a sealed arch carved as two hands reaching for each other. Each side passage bends out of sight to a bronze lever. Across the arch: "No one opened me alone."', board: { levers: ['The left lever', 'The right lever'], window: 2 } },
+    }],
+    ['ward', 'shockgrid', 'entry', 1120, 320, { name: 'Lonely Ward', tier: 1, guardKeys: ['hands'], trigger: 'fail', content: 'A lever pulled alone snaps back and the ward bites: DC 13 Wisdom save, 2d6 psychic damage, half on a success.' }],
+    ['door', 'root', 'entry', 480, 400, {
+      name: 'The Inner Door',
+      tier: 2,
+      requiresKeys: ['thrones', 'banners', 'rings', 'hands'],
+      puzzle: { kind: 'riddle', mode: 'hints', clue: 'Cut over the door: "Two can keep me, one can break me, none can hold me in a hand. What am I?"', answer: 'a promise | an oath | a vow | trust' },
+    }],
+    ['hall', 'data', 'door', 480, 560, { name: 'The Hall', tier: 2, content: 'Two thrones side by side, and between them a chest: 200 gp, a +1 shield and a pair of rings that each know where the other is.' }],
+  ];
+  for (const [key, type, parent, x, y, partial = {}] of specs) {
+    const { guardKeys, requiresKeys, ...rest } = partial;
+    const r = addNode(enc, type, { ...rest, parentId: ids[parent], position: { x, y }, guards: (guardKeys ?? []).map((k) => ids[k]!) });
+    enc = r.encounter;
+    ids[key] = r.node.id;
+    if (requiresKeys) enc = { ...enc, nodes: enc.nodes.map((n) => (n.id === r.node.id ? { ...n, requires: requiresKeys.map((k) => ids[k]!) } : n)) };
+  }
+  const objectives: Encounter['objectives'] = [{ id: 'goal-hall', kind: 'root', label: 'Open the Inner Door', rewards: [{ kind: 'loot', title: 'The paired rings', text: 'Whoever wears one always knows which way the other lies.' }] }];
+  return { ...enc, objectives, settings: { ...enc.settings, traceRounds: 25 }, loot: 'The hall and its chest.' };
+}

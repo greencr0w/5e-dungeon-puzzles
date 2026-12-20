@@ -1,6 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { CELL, CHIME_NAMES, FACING, MEMORY_FACES, MURAL_PICTURES, PLATE_GLYPHS, bellSolution, channelPath, neighbour, pieceCells, plateRoute, pourSolution, rotateShape, ferrySolution, stonesBestTake } from '../../engine';
+import { CELL, CHIME_NAMES, FACING, MEMORY_FACES, MURAL_PICTURES, PLATE_GLYPHS, bellSolution, channelPath, neighbour, pieceCells, plateRoute, pourSolution, rotateShape, ferrySolution, stonesBestTake, arrangeSolution, linkedSolution } from '../../engine';
 import type {
+  ArrangeSpec,
+  ArrangeView,
+  LinkedSpec,
+  LinkedView,
+  TwinView,
   BellsSpec,
   BellsView,
   BoardView,
@@ -85,6 +90,12 @@ export function BoardPanel(props: BoardProps<BoardView>) {
       return <Weave {...props} b={b} />;
     case 'stones':
       return <Stones {...props} b={b} />;
+    case 'arrange':
+      return <Arrange {...props} b={b} />;
+    case 'linked':
+      return <Linked {...props} b={b} />;
+    case 'twin':
+      return <Twin {...props} b={b} />;
   }
 }
 
@@ -128,6 +139,20 @@ export function boardAnswerText(p: Puzzle): string {
       const t = stonesBestTake(ss, ss.piles);
       return t ? `open with ${t.take} from pile ${t.pile + 1}, then keep the position losing for ${ss.opponent}${ss.piles.length > 1 && ss.maxTake === 0 && ss.lastWins ? ' (make the piles XOR to zero)' : ''}.` : 'no winning start.';
     }
+    case 'arrange': {
+      const as = s as unknown as ArrangeSpec;
+      const sol = arrangeSolution(as);
+      if (!sol) return 'no arrangement works.';
+      return as.slots.map((sl, i) => `${sl.label}: ${sol[i] === null ? (sl.accept.length ? '(left wrong)' : 'empty') : as.tokens[sol[i]!]}`).join('; ') + (as.check === 'commit' && as.need ? ` (${as.need} right is enough)` : '') + '.';
+    }
+    case 'linked': {
+      const ls = s as unknown as LinkedSpec;
+      const sol = linkedSolution(ls, ls.start) ?? [];
+      const count = ls.levers.map((l, i) => [l.name, sol.filter((x) => x === i).length] as const).filter(([, n]) => n > 0);
+      return `${sol.length} pulls at best: ${count.map(([n, k]) => `${n} ${k === 1 ? 'once' : `${k} times`}`).join(', ')}, in any order.`;
+    }
+    case 'twin':
+      return 'two players, one at each lever, pulling within the window. Any sound plan for timing it should work.';
     case 'pour': {
       const ps = s as unknown as PourSpec;
       return `${(pourSolution(ps, ps.start) ?? []).map(pourText).join(', ')}, then offer the urn holding ${ps.target}.`;
@@ -1060,6 +1085,184 @@ function Stones({ b, canAct, tap, onMove }: BoardProps<StonesView>) {
         Last stone {b.lastWins ? 'wins' : 'loses'}. Games lost: {b.games}.
       </p>
       {b.suggest && <p className="puzzle__known-row">You see it: take {b.suggest.take} from pile {b.suggest.pile + 1}.</p>}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- arrange
+
+function Arrange({ b, answer, canAct, tap, onMove }: BoardProps<ArrangeView>) {
+  const spec = answer?.board as ArrangeSpec | undefined;
+  const sol = spec ? arrangeSolution(spec) : null;
+  const [held, setHeld] = useState<number | null>(null);
+  const inUse = new Set(b.placed.filter((x): x is number => x !== null));
+  const free = b.tokens.map((_, i) => i).filter((i) => b.reuse || !inUse.has(i));
+  const drop = (slot: number) => {
+    if (!canAct || b.locked[slot]) return;
+    if (held === null) {
+      if (b.placed[slot] !== null) {
+        tap('click');
+        onMove({ slot, token: null });
+      }
+      return;
+    }
+    tap('grind');
+    onMove({ slot, token: held });
+    setHeld(null);
+  };
+  const filled = b.placed.filter((x) => x !== null).length;
+  return (
+    <>
+      <div className="board-arrange" role="group" aria-label="Arrange the pieces">
+        <div className="arrange__slots">
+          {b.slots.map((label, i) => {
+            const t = b.placed[i];
+            const ghost = sol && sol[i] !== undefined ? (sol[i] === null ? 'leave empty' : b.tokens[sol[i]!]) : null;
+            return (
+              <button
+                key={i}
+                type="button"
+                className={`arrange__slot ${b.locked[i] ? 'is-locked' : ''} ${held !== null && !b.locked[i] ? 'is-open' : ''}`}
+                disabled={!canAct || b.locked[i] || (held === null && t === null)}
+                onClick={() => drop(i)}
+                aria-label={`${label}: ${t === null || t === undefined ? 'empty' : b.tokens[t]}`}
+              >
+                <span className="arrange__label">{label}</span>
+                <span className={`arrange__piece ${t === null || t === undefined ? 'is-empty' : ''}`}>{t === null || t === undefined ? '—' : b.tokens[t]}</span>
+                {ghost && <span className="arrange__ghost">GM: {ghost}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="arrange__tray" role="group" aria-label="Pieces">
+          {free.map((i) => (
+            <button
+              key={i}
+              type="button"
+              className={`arrange__token ${held === i ? 'is-held' : ''}`}
+              disabled={!canAct}
+              aria-pressed={held === i}
+              onClick={() => {
+                tap('click');
+                setHeld(held === i ? null : i);
+              }}
+            >
+              {b.tokens[i]}
+            </button>
+          ))}
+          {free.length === 0 && <span className="hint">Every piece is placed.</span>}
+        </div>
+      </div>
+      <p className="board__status">
+        {held !== null ? `Holding ${b.tokens[held]}: choose a ${b.slotNoun} for it.` : `Pick up a piece, then choose a ${b.slotNoun}. Click a filled ${b.slotNoun} to take its piece back.`}
+        {b.check === 'commit' && (
+          <button
+            type="button"
+            className="btn btn--small btn--primary"
+            disabled={!canAct || filled === 0}
+            onClick={() => {
+              tap('bell');
+              onMove({ commit: true });
+            }}
+          >
+            Present it
+          </button>
+        )}
+        {b.check === 'commit' && b.need < b.slots.length ? ` ${b.need} of ${b.slots.length} must be right.` : ''}
+        {b.lastRight !== null ? ` Last try: ${b.lastRight} of ${b.slots.length} right.` : ''}
+        {b.tries ? ` Wrong tries: ${b.tries}.` : ''}
+      </p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- linked rings
+
+function Linked({ b, canAct, tap, onMove }: BoardProps<LinkedView>) {
+  const R = 40 + b.rings.length * 22;
+  return (
+    <>
+      <div className="board-linked">
+        <svg className="board-svg linked__rings" viewBox={`${-R - 6} ${-R - 6} ${2 * R + 12} ${2 * R + 12}`} role="img" aria-label={b.rings.map((r, i) => `${r} ${b.pos[i]} notches past the top`).join(', ')}>
+          {b.rings.map((name, i) => {
+            const r = R - i * 22;
+            const ang = (b.pos[i]! / b.notches) * 360;
+            return (
+              <g key={i}>
+                <circle r={r - 9} className={`linked__ring linked__ring--${i % 3}`} />
+                {[...Array(b.notches).keys()].map((k) => (
+                  <line key={k} x1={0} y1={-(r - 3)} x2={0} y2={-(r - 15)} transform={`rotate(${(k / b.notches) * 360})`} className="linked__notch" />
+                ))}
+                <g transform={`rotate(${ang})`} className="linked__mark">
+                  <path d={`M0 ${-(r - 2)} L-6 ${-(r - 15)} L6 ${-(r - 15)} Z`} className={b.pos[i] === 0 ? 'is-home' : ''} />
+                </g>
+                <title>{name}</title>
+              </g>
+            );
+          })}
+          <path d={`M0 ${-R - 5} L-5 ${-R + 3} L5 ${-R + 3} Z`} className="linked__top" />
+        </svg>
+        <div className="linked__levers">
+          {b.levers.map((l, i) => (
+            <button
+              key={i}
+              type="button"
+              className={`btn linked__lever ${b.suggest[0] === i ? 'is-suggested' : ''}`}
+              disabled={!canAct}
+              onClick={() => {
+                tap('grind');
+                onMove({ lever: i });
+              }}
+            >
+              {l.name}
+              <span className="hint">turns {l.turns.map((r) => b.rings[r]).join(' and ')}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="board__status">
+        {b.rings.map((r, i) => `${r}: ${b.pos[i]} past the top`).join(' · ')}. Pulls: {b.moves}
+        {b.moveLimit ? ` of ${b.moveLimit} before the stone strains` : ''}.
+      </p>
+      {b.suggest.length > 0 && <p className="puzzle__known-row">Worked out: {b.suggest.map((l) => b.levers[l]!.name).join(', then ')}.</p>}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- two hands
+
+function Twin({ b, canAct, tap, onMove }: BoardProps<TwinView>) {
+  return (
+    <>
+      <div className="board-twin" role="group" aria-label="Two levers">
+        {b.levers.map((name, i) => (
+          <div key={i} className={`twin__side ${b.waiting === i ? 'is-held' : ''} ${b.waiting !== null && b.waiting !== i ? 'is-twitching' : ''}`}>
+            <svg viewBox="-30 -50 60 100" className="twin__lever" aria-hidden="true">
+              <rect x="-18" y="30" width="36" height="12" rx="3" className="twin__base" />
+              <g transform={`rotate(${b.waiting === i ? 35 : -20} 0 34)`} className="twin__arm">
+                <rect x="-3" y="-30" width="6" height="64" rx="3" />
+                <circle cy="-32" r="8" />
+              </g>
+            </svg>
+            <button
+              type="button"
+              className="btn btn--primary"
+              disabled={!canAct}
+              onClick={() => {
+                tap('leverLift');
+                onMove({ lever: i });
+              }}
+            >
+              Pull {name.replace(/^the /i, 'the ')}
+            </button>
+          </div>
+        ))}
+      </div>
+      <p className="board__status">
+        Both levers must come down within {b.window} second{b.window === 1 ? '' : 's'} of each other{b.sameHand ? '' : ', pulled by two different people'}. Count it down together.
+        {b.lone ? ` Lone pulls: ${b.lone}.` : ''}
+      </p>
+      {b.hinted && <p className="puzzle__known-row">The levers are worn smooth by two hands at once: both must come down together.</p>}
     </>
   );
 }

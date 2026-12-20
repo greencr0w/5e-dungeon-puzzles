@@ -448,6 +448,9 @@ export function cueFor(event: string): Cue | null {
   if (event === 'ferry-lost') return 'growl';
   if (event === 'stones-lost') return 'fizzle';
   if (event === 'stones-take') return 'dialClick';
+  if (event === 'arrange-wrong' || event === 'twin-alone') return 'fizzle';
+  if (event === 'arrange-right' || event === 'linked-turn' || event === 'linked-strain') return 'grind';
+  if (event === 'twin-pull') return 'leverLift';
   if (event === 'mimic-wakes' || event === 'mimic-bite') return 'bite';
   if (event === 'backlash') return 'backlash';
   if (event === 'victory') return 'victory';
